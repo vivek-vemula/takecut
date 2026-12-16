@@ -1,0 +1,75 @@
+✔ real clip has a quiet middle and tail, with an editable padded middle (229.835667ms)
+✔ audio in one stereo channel is enough to keep a frame (286.13475ms)
+✔ mixed removals merge in source time, clip to trim, and preserve padding only on silences (0.214167ms)
+✔ trims inside silence leave no detached silent clips (0.070583ms)
+✔ video after the end of the audio track is treated as silent (162.533583ms)
+✔ rejects unusable media and invalid settings (324.667375ms)
+✔ encoded NTSC overlay preserves frame timing, alpha, no audio and sparse drawing (255.305ms)
+✔ cancellation stops lazy rendering and leaves no partial movie (7.284875ms)
+✔ exports the entire sequence and places imported captions at timeline zero (5.032875ms)
+✔ a changed or closed sequence prevents import (0.802375ms)
+✔ an unsuccessful export or existing destination never reports success (2.510583ms)
+✔ Premiere import or track failures surface to the panel (0.694167ms)
+✔ panel reviews real cuts, exports XML with captions and requests import (276.920208ms)
+✔ the preview lists padded cut boundaries and drops a fully protected pause (293.923708ms)
+✔ extracts vertical NTSC geometry and prevents import on a different timeline (4.448417ms)
+✔ places the overlay at zero above the last clip and skips locked or hidden tracks (0.963333ms)
+✔ adds one track at the top only for the matching sequence (1.762792ms)
+✔ failed placement and failed import do not report success (1.376708ms)
+✔ animated frame changes and alpha · Hormozi (228.666291ms)
+✔ animated frame changes and alpha · Hormozi double (91.4205ms)
+✔ animated frame changes and alpha · Ali (65.032042ms)
+✔ animated frame changes and alpha · Smosh (48.619458ms)
+✔ animated frame changes and alpha · Mr Beast (44.163292ms)
+✔ animated frame changes and alpha · Pop up (45.395666ms)
+✔ animated frame changes and alpha · FireCut (49.085834ms)
+✔ animated frame changes and alpha · Reveal on black (62.529291ms)
+✔ animated frame changes and alpha · Small (46.961583ms)
+✔ animated frame changes and alpha · One word (59.670666ms)
+✔ animated frame changes and alpha · Box follow (55.063ms)
+✔ animated frame changes and alpha · Box pop (50.58775ms)
+✔ animated frame changes and alpha · Iman Gadzhi (42.909625ms)
+✔ animated frame changes and alpha · White outline (57.092084ms)
+✔ animated frame changes and alpha · Fitted box (39.772875ms)
+✔ animated frame changes and alpha · Pink box (37.281583ms)
+✔ animated frame changes and alpha · Golden cue (30.409ms)
+✔ animated frame changes and alpha · Beast blur (89.557833ms)
+✔ animated frame changes and alpha · Outline Reveal (34.011916ms)
+✔ animated frame changes and alpha · Fader (32.330917ms)
+1
+00:00:00,000 --> 00:00:05,030
+And so my fellow Americans, ask not
+
+2
+00:00:05,030 --> 00:00:08,410
+what your country can do for you, ask
+
+3
+00:00:08,410 --> 00:00:11,000
+what you can do for your country.
+
+✔ locally transcribe the whisper.cpp spoken sample and save timed captions (4409.687583ms)
+✔ SRT handles BOM, multiline text, out-of-order labels and Unicode (2.442ms)
+✔ reject malformed timestamps rather than silently dropping captions (0.606458ms)
+✔ SRT rounds millisecond precision across minute and hour boundaries (0.090667ms)
+✔ a cue across a cut stays a single cue and fully removed cues disappear (0.404416ms)
+✔ NTSC retains fractional frames through the final SRT export (0.369583ms)
+✔ rounding a suggested cut to frames leaves no caption flash (0.137791ms)
+✔ FFprobe reads the exported SRT with the output video timestamps (41.454167ms)
+✔ filler suggestions are for standalone sounds only (3.893917ms)
+✔ retake suggestions keep the final take and different statements (0.408541ms)
+✔ keep overlapping speech, negations and repetitions far apart (0.314375ms)
+✔ chapter markers use output frame positions and readable transcript labels (0.169292ms)
+✔ source paths, markers, motion and NTSC survive XML parsing (226.118375ms)
+✔ linked stereo items use identical gapless output ranges and original source frames (221.852625ms)
+✔ mono uses one track and integer rates do not signal NTSC (151.805792ms)
+✔ invalid metadata, frame boundaries and marker positions fail before import (3.077375ms)
+✔ align speech after a silent chunk to the full timeline and preserve punctuation (5376.274084ms)
+ℹ tests 55
+ℹ suites 0
+ℹ pass 55
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5517.020375

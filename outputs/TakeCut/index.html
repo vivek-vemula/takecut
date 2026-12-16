@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; img-src data:; media-src file: blob:; font-src 'self'; script-src 'self'">
+<title>TakeCut v6.2.1</title><link rel="stylesheet" href="panel.css?v=6.2.1"></head>
+<body>
+<header>
+  <button id="back" hidden>‹ Back</button>
+  <div class="brand-stack">
+    <h1>TakeCut <span id="versionTag" class="ver-pill">v6.2.1</span></h1>
+    <div id="mogrtStatusBadge" class="hdr-badge" role="status">Checking MOGRT…</div>
+  </div>
+  <div class="header-actions">
+    <button id="saveProject" hidden title="Save .takecut.json project">Save</button>
+    <button id="resume" hidden>Resume ›</button>
+  </div>
+</header>
+<div class="heading"><b>CC</b> Add captions</div>
+<section id="captionPanel">
+<div id="setup">
+  <p>Transcribe dialogue after cutting silences and repetitions.</p>
+  <h2>Scope</h2>
+  <label><input type="radio" name="scope" checked>Full sequence</label>
+  <label><input type="radio" name="scope" id="range">In/Out points</label>
+  <h2>Audio language</h2><select id="language"></select>
+  <div class="row"><h2>Guidance prompt</h2><button id="saveHint">+ Save</button></div>
+  <div id="hints" class="chips"></div>
+  <textarea id="prompt" rows="2" placeholder="Optional names, terms or spellings"></textarea>
+  <label>Translate to English<input id="translate" type="checkbox"></label>
+  <label>Filter non-speech<input id="vad" type="checkbox" checked></label>
+  <label>Show sequence frame in preview<input id="videoPreview" type="checkbox" checked></label>
+  <button id="start" class="primary">Transcribe</button>
+  <div class="setup-actions">
+    <button id="editWords">Edit selected captions</button>
+    <button id="openProject">Open project…</button>
+  </div>
+</div>
+
+<div id="workspace" hidden>
+  <div class="modes"><button id="motion" aria-pressed="true">STYLED</button><button id="plain" aria-pressed="false">TEXT-ONLY</button></div>
+  <div id="output" class="output-top">
+    <div class="output-head">
+      <h2>Caption Output</h2>
+      <label class="track-inline">Track <select id="track"><option value="auto">First free above video</option><option value="new">Add new track</option></select></label>
+    </div>
+    <div id="outputModeGroup" class="out-cards" role="radiogroup" aria-label="Caption output">
+      <label class="out-card"><input type="radio" name="captionOutput" id="outMogrt" value="mogrt" checked><span><strong>Editable MOGRT</strong><small>Native graphics editable in Premiere Properties.</small></span></label>
+      <label class="out-card"><input type="radio" name="captionOutput" id="outMov" value="mov"><span><strong>Rendered MOV</strong><small>High-performance transparent overlay.</small></span></label>
+      <label class="out-card"><input type="radio" name="captionOutput" id="outSrt" value="srt"><span><strong>Text-only subtitles</strong><small>Existing native subtitle workflow.</small></span></label>
+    </div>
+    <div id="mogrtCompatNotice" class="mogrt-notice" role="status" hidden></div>
+    <div id="mogrtOrgWrap" class="mogrt-org">
+      <span class="org-label">Organization:</span>
+      <label class="out-radio"><input type="radio" name="mogrtOrg" id="mogrtIndividual" value="individual" checked>Individual editable graphics</label>
+      <label class="out-radio"><input type="radio" name="mogrtOrg" id="mogrtNested" value="nested">Nested editable caption sequence</label>
+    </div>
+    <div id="movOutputWrap" hidden>
+      <h2>Caption type</h2>
+      <div class="modes"><button id="unified" type="button" aria-pressed="true">Single clip</button><button id="separate" type="button" aria-pressed="false">Individual clips</button></div>
+      <p id="typeInfo">One transparent movie for the entire sequence.</p>
+      <label>Render clips in parallel<input type="checkbox" id="parallel" disabled></label>
+      <label id="updateInPlaceWrap" hidden>Replace existing timeline clips in place<input type="checkbox" id="updateInPlace"></label>
+      <label>Render mode<select id="renderMode"><option value="qtrle">QuickTime RLE (Default · ARGB)</option><option value="qtrle-raw">QuickTime RLE (Fast raw pipe)</option><option value="prores">ProRes 4444 (Alpha)</option></select></label>
+    </div>
+  </div>
+  <div id="columns">
+    <div id="viewer">
+      <div class="viewer-head">
+        <h2>Preview <span>· drag to reposition</span></h2>
+        <div class="chips viewer-chips">
+          <button id="frame">↻ Update frame</button>
+          <button id="clearFrame">Hide frame</button>
+          <button id="resetX">Reset X</button>
+          <button id="resetY">Reset Y</button>
+          <button id="fill">Fill ↗</button>
+          <div class="safe-wrap">
+            <button id="safeToggle" type="button" aria-expanded="false" aria-controls="safeMenu">Safe zone ▾</button>
+            <div id="safeMenu" class="safe-menu" hidden>
+              <label class="safe-master">Show safe zones<input id="safeEnabled" type="checkbox"></label>
+              <div id="safePlatforms" class="safe-platforms">
+                <label>TikTok<input type="checkbox" value="TikTok"></label>
+                <label>IG Reels<input type="checkbox" value="IG Reels"></label>
+                <label>IG Feed<input type="checkbox" value="IG Feed"></label>
+                <label>FB Reels<input type="checkbox" value="FB Reels"></label>
+                <label>FB Feed<input type="checkbox" value="FB Feed"></label>
+                <label>YT Shorts<input type="checkbox" value="YT Shorts"></label>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div id="stage"><canvas id="preview" width="960" height="540"></canvas><div id="masks"></div></div>
+      <div class="row playback-bar">
+        <button id="pause" type="button">▶</button>
+        <time id="clock">00:00</time>
+        <input type="range" id="seek" min="0" step=".01" value="0">
+        <button id="refreshAudio" type="button" title="Regenerate preview audio from sequence without retranscribing" hidden>↻ Audio</button>
+      </div>
+      <audio id="monitor"></audio>
+    </div>
+
+    <div id="tools">
+      <div class="row tx-header">
+        <h2>Edit transcript</h2>
+        <button id="expand" type="button" class="tx-collapse-btn" aria-expanded="true" title="Collapse or expand transcript editor">⌃</button>
+      </div>
+      <div id="txEditorBody">
+        <ul class="tx-hints">
+          <li>Click on a word to edit it and seek preview</li>
+          <li>Click <span class="tx-slash-demo">/</span> between words or press Enter to split captions; Backspace at row start merges</li>
+        </ul>
+
+        <div class="tx-meta-controls">
+          <label class="tx-toggle-chip">Emphasize words<input id="txEmphasizeToggle" type="checkbox"></label>
+          <label class="tx-toggle-chip">Timestamps<input id="txTimestampsToggle" type="checkbox"></label>
+          <div class="tx-text-zoom">
+            <span>Text size</span>
+            <button id="txFontMinus" type="button" aria-label="Decrease transcript text size">−</button>
+            <span id="txFontSizeLabel">100%</span>
+            <button id="txFontPlus" type="button" aria-label="Increase transcript text size">+</button>
+          </div>
+        </div>
+
+        <div class="tx-toolbar-row">
+          <button id="txResetEdits" type="button" title="Reset transcript edits">Reset edits</button>
+          <button id="txUndo" type="button" title="Undo (Cmd/Ctrl+Z)" disabled>↶</button>
+          <button id="txRedo" type="button" title="Redo (Cmd/Ctrl+Shift+Z)" disabled>↷</button>
+          <button id="txFindToggle" type="button" aria-expanded="false" title="Find and replace">🔍</button>
+          <button id="txDetectEmojis" type="button" title="Auto-detect emojis for caption words">Detect emojis</button>
+          <button id="txSyncPremiere" type="button" title="Pull edits made in Premiere Properties into TakeCut">⟳ Sync Premiere</button>
+        </div>
+
+        <div id="txFindBar" class="tx-findbar" hidden>
+          <div class="tx-find-row">
+            <input type="text" id="txFindInput" placeholder="Find word…" aria-label="Find word">
+            <input type="text" id="txReplaceInput" placeholder="Replace…" aria-label="Replace with">
+          </div>
+          <div class="tx-find-actions">
+            <label class="tx-case"><input type="checkbox" id="txMatchCase">Aa</label>
+            <span id="txFindCount" class="tx-find-count"></span>
+            <button id="txFindPrev" type="button">‹</button>
+            <button id="txFindNext" type="button">›</button>
+            <button id="txReplaceOne" type="button">Replace</button>
+            <button id="txReplaceAll" type="button">All</button>
+          </div>
+        </div>
+
+        <div id="transcript" class="expanded"></div>
+
+        <div id="txInspector" class="tx-inspector" hidden>
+          <div class="tx-insp-top">
+            <span id="txSelectedLabel" class="tx-selected-label">Caption 1 · Word 1</span>
+            <div class="tx-word-ops">
+              <button id="txInsertBefore" type="button" title="Insert word before">+ Before</button>
+              <button id="txInsertAfter" type="button" title="Insert word after">+ After</button>
+              <button id="txSplit" type="button" title="Split word into two">Split</button>
+              <button id="txMerge" type="button" title="Merge with next word">Merge</button>
+              <button id="txMovePrevRow" type="button" title="Move first word up to previous caption">↑ Row</button>
+              <button id="txMoveNextRow" type="button" title="Move last word down to next caption">↓ Row</button>
+              <button id="txMoveBoundary" type="button" title="Move caption boundary after this word">Move boundary here</button>
+              <button id="txLineBreak" type="button" title="Toggle visual line break inside this caption">↵ Line</button>
+              <button id="txPageBreak" type="button" title="Toggle caption boundary (split/merge next caption)">⏎ Caption</button>
+              <button id="txEmphWord" type="button" title="Emphasize this word">★ Emph</button>
+              <select id="txEmojiPick" aria-label="Word emoji" title="Assign emoji to this word">
+                <option value="">Emoji…</option>
+                <option value="🔥">🔥</option>
+                <option value="🚀">🚀</option>
+                <option value="💰">💰</option>
+                <option value="🎯">🎯</option>
+                <option value="💡">💡</option>
+                <option value="❤️">❤️</option>
+                <option value="🎬">🎬</option>
+                <option value="⭐">⭐</option>
+                <option value="👀">👀</option>
+                <option value="✅">✅</option>
+              </select>
+              <button id="txDelete" type="button" class="danger-btn" title="Delete word">Delete</button>
+            </div>
+          </div>
+          <div class="tx-timing-row">
+            <label>Start
+              <button id="txStartMinus" type="button" class="nudge">−.05</button>
+              <input id="txStartInput" type="number" step="0.01" min="0">
+              <button id="txStartPlus" type="button" class="nudge">+.05</button>
+            </label>
+            <label>End
+              <button id="txEndMinus" type="button" class="nudge">−.05</button>
+              <input id="txEndInput" type="number" step="0.01" min="0">
+              <button id="txEndPlus" type="button" class="nudge">+.05</button>
+            </label>
+          </div>
+          <div class="tx-word-typo-row" aria-label="Per-word kinetic styling">
+            <select id="txWordFont" title="Word font override">
+              <option value="">Font: Auto</option>
+              <option value="Montserrat">Montserrat</option>
+              <option value="DM Serif Display">DM Serif Display</option>
+              <option value="Inter">Inter</option>
+              <option value="Impact">Impact</option>
+              <option value="Helvetica Neue">Helvetica Neue</option>
+              <option value="Boogaloo">Boogaloo</option>
+              <option value="Bowlby One">Bowlby One</option>
+              <option value="Lexend">Lexend</option>
+            </select>
+            <label>Size% <input id="txWordSize" type="number" min="50" max="320" placeholder="Auto"></label>
+            <label class="tx-word-color-label">Color <span id="txWordColorSlot" class="tx-word-color-slot"></span></label>
+            <select id="txWordIcon" title="Word contextual icon">
+              <option value="">Icon: Auto</option>
+              <option value="none">Icon: None</option>
+              <option value="money">$ Money</option>
+              <option value="crown">Crown</option>
+              <option value="rocket">Rocket</option>
+              <option value="fire">Fire</option>
+              <option value="warning">Warning</option>
+              <option value="chart">Chart</option>
+              <option value="target">Target</option>
+              <option value="heart">Heart</option>
+              <option value="bolt">Bolt</option>
+              <option value="star">Star</option>
+            </select>
+            <select id="txWordAnim" title="Word animation override">
+              <option value="">Anim: Auto</option>
+              <option value="pop">Pop</option>
+              <option value="fade">Fade</option>
+              <option value="reveal">Reveal</option>
+              <option value="blur">Blur-to-focus</option>
+              <option value="highlight">Highlight</option>
+            </select>
+            <button id="txWordReset" type="button" title="Reset this word's styling">Reset word</button>
+          </div>
+          <div id="txWordError" class="inline-error" role="alert" hidden></div>
+        </div>
+      </div>
+
+      <div id="studio">
+        <div class="row"><h2>Presets</h2><button id="styleUndo" type="button" title="Undo style change" disabled>↶</button><button id="styleRedo" type="button" title="Redo style change" disabled>↷</button><button id="random" type="button">⤨ Generator</button><button id="saveStyle" type="button">+ Save</button><button id="reset" type="button">Reset</button></div>
+        <div id="presetCats" class="chips preset-cats" role="tablist" aria-label="Preset categories">
+          <button type="button" data-cat="All" aria-pressed="true">All</button>
+          <button type="button" data-cat="Classic" aria-pressed="false">Classic</button>
+          <button type="button" data-cat="Social" aria-pressed="false">Social</button>
+          <button type="button" data-cat="Kinetic Typography" aria-pressed="false">Kinetic Typography</button>
+          <button type="button" data-cat="My Presets" aria-pressed="false">My Presets</button>
+        </div>
+        <form id="newStyle" hidden><div class="row"><input type="text" maxlength="48" id="styleName" placeholder="Preset name" required><button>Save</button><button type="button" id="dismiss">Cancel</button></div></form>
+        <div id="presetList" class="chips preset-grid"></div>
+        <button id="more" type="button">See more ↓</button>
+        <div id="organizer"></div>
+        <div id="styleControls"></div>
+      </div>
+
+      <div id="plainInfo" hidden>
+        <p>Group words into editable Premiere subtitles.</p>
+        <label>Words per subtitle<input id="cueSize" type="number" min="1" max="20" value="7"></label>
+        <label>Export SRT only<input type="checkbox" id="exportOnly"></label>
+      </div>
+
+      <h2>Save location</h2>
+      <label><input type="radio" name="folder" id="project" checked>Project directory</label>
+      <div class="row project-io">
+        <button id="destination" type="button">Choose location…</button>
+        <button id="openProjectWs" type="button">Open project…</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="editor" hidden>
+  <div class="row"><strong id="clipName">Animated captions</strong><button id="reloadWords" type="button">Load selected</button></div>
+  <p id="notice">Select a TakeCut movie on your timeline.</p>
+  <div id="editBody" hidden>
+    <canvas id="editPreview" width="800" height="340"></canvas>
+    <div class="tx-findbar">
+      <div class="tx-find-row">
+        <input type="search" id="findWord" placeholder="Find a word…" aria-label="Find a word">
+        <input type="text" id="edReplaceInput" placeholder="Replace…" aria-label="Replace word">
+      </div>
+      <div class="tx-find-actions">
+        <button id="edUndo" type="button" disabled>↶ Undo</button>
+        <button id="edRedo" type="button" disabled>↷ Redo</button>
+        <button id="edReplaceAll" type="button">Replace all</button>
+      </div>
+    </div>
+    <div id="wordList"></div>
+    <div id="edInspector" class="tx-inspector" hidden>
+      <div class="tx-insp-top">
+        <span id="edSelectedLabel" class="tx-selected-label">Word 1</span>
+        <div class="tx-word-ops">
+          <button id="edInsertBefore" type="button">+ Before</button>
+          <button id="edInsertAfter" type="button">+ After</button>
+          <button id="edSplit" type="button">Split</button>
+          <button id="edMerge" type="button">Merge</button>
+          <button id="edLineBreak" type="button">↵ Line</button>
+          <button id="edPageBreak" type="button">⏎ Page</button>
+          <button id="edDelete" type="button" class="danger-btn">Delete</button>
+        </div>
+      </div>
+      <div class="tx-timing-row">
+        <label>Start <input id="edStartInput" type="number" step="0.01" min="0"></label>
+        <label>End <input id="edEndInput" type="number" step="0.01" min="0"></label>
+      </div>
+      <div id="edWordError" class="inline-error" role="alert" hidden></div>
+    </div>
+    <div class="row"><button id="discard" type="button">Reset edits</button><button class="primary" id="applyWords" type="button">Apply changes</button></div>
+    <button id="undoWords" type="button" hidden>Undo last update</button>
+  </div>
+</div>
+
+<div id="footer">
+  <button class="primary" id="auto" hidden>Generate Editable MOGRT Captions</button>
+  <button id="cancel" hidden>Cancel after current step</button>
+  <p role="status" id="feedback"></p>
+</div>
+</section>
+
+<details><summary>Rough cut a separate video</summary>
+<form id="settings">
+<fieldset><legend>Source</legend>
+<button type="button" id="choose">Choose a video...</button>
+<label><input type="checkbox" id="transcribe">Generate captions on this Mac</label>
+<div class="row"><button type="button" id="srt">Add source captions (.srt)</button><button type="button" id="clear" hidden>Remove</button></div>
+</fieldset>
+<fieldset><legend>Rough cut</legend>
+<label><input type="checkbox" id="silence" checked>Cut silences</label>
+<div id="tuning">
+<label>Threshold <output id="db"></output><input type="range" id="threshold" min="-65" max="-15" value="-38"></label>
+<label>Minimum pause <output id="ms"></output><input type="range" id="minimum" min="100" max="2000" step="50" value="500"></label>
+<label>Edge padding <output id="pad"></output><input type="range" id="padding" min="0" max="400" step="10" value="80"></label>
+</div>
+<label><input type="checkbox" id="zoom">Zoom every other shot to 110%</label>
+</fieldset>
+<fieldset id="words" disabled><legend>Transcript</legend>
+<label><input type="checkbox" id="fillers">Flag standalone fillers</label>
+<label><input type="checkbox" id="retakes">Flag repeated takes</label>
+<label><input type="checkbox" id="chapters">Add chapter markers every minute</label>
+</fieldset>
+<button class="primary" id="analyze" disabled>Analyze video</button>
+</form>
+<p id="status" role="status">Choose a video to start. Your original stays intact.</p>
+<section id="review" hidden>
+<h2 id="summary"></h2><p>Checked ranges will be cut. Times refer to the source.</p>
+<div id="ranges"></div>
+<button class="primary" id="create">Save and import a new sequence</button>
+</section>
+</details><script src="panel.js?v=6.2.1"></script></body></html>

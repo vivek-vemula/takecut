@@ -1,0 +1,6 @@
+VideoClipTrackItem [(0, 2794176000000), (0, 274337280000), (274337280000, 802690560000)]
+AudioClipTrackItem [(0, 2794176000000), (0, 274337280000), (274337280000, 802690560000)]
+Saved Premiere Pro project verified. Two sequences, source links, SRT media, chapter marker, matching audio and video cuts, 110% scale.
+Independent verification of uploaded package, installed library, and scanned file list passed.
+1565 unchanged entries. 182 local scripts and styles. 187 library JS files. Missing links: []
+TakeCut installed files match source: True

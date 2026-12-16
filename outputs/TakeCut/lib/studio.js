@@ -1,0 +1,1292 @@
+'use strict'
+const fs = require('fs')
+const path = require('path')
+const {bridge} = require('./autocaption')
+const {styles,KINETIC_PRESETS,getAllPresets,getPresetCategory,draw,group} = require('./paint')
+const {prepare, exportPreviewAudio} = require('./setup')
+const {preloadFonts} = require('./fonts')
+const projectStore = require('./project')
+const tx = require('./transcript')
+const mogrt = require('./mogrt')
+const {autoAnalyzeTranscript} = require('./emphasis')
+const {createColorPicker} = require('./colorpicker')
+const {pathToFileURL} = require('url')
+
+const SAFE_ZONES = {
+  'TikTok': [10, 17, 24],
+  'IG Reels': [13, 15, 22],
+  'FB Reels': [12, 14, 23],
+  'YT Shorts': [9, 16, 20],
+  'IG Feed': [5, 5, 9],
+  'FB Feed': [5, 5, 10]
+}
+
+function cutWords(session,style,indexMap) {
+  if (!style.alignCuts) {
+    if (indexMap) session.words.forEach((w, idx) => indexMap.set(w, idx))
+    return session.words
+  }
+  const starts=new Set(group(session.words,style).map(p=>p[0]))
+  let cut=0
+  return session.words.map((w, idx)=>{
+    let pageStart=starts.has(w)
+    while (session.cuts && session.cuts[cut]<=w.start) { pageStart=true; cut++ }
+    const copy = {...w,pageStart}
+    if (indexMap) indexMap.set(copy, idx)
+    return copy
+  })
+}
+
+function mount(win,fonts) {
+  const doc=win.document, el=id=>doc.getElementById(id)
+  const cep=win.__adobe_cep__, call=bridge(cep)
+  const status=t=>{el('feedback').textContent=t}
+  const editor=require('./editor').mount(doc,cep,fonts,status)
+  const audio=el('monitor'), canvas=el('preview'), seek=el('seek')
+  let organizer,session, plain=false, separate=false, stop=false, busy=false, folder, style, pages=[], fields=[], currentIdx=-1, expanded=true
+  let selectedWordIdx=0, findMatchIndices=[], findCursor=-1, dragging=false, silentPlaying=false, lastTick=0
+  let showTimestamps=false, txFontPct=100
+  let wordIndexMap = new WeakMap(), applyingStyleHistory = false, presetCategory = 'All'
+  const styleUndo = [], styleRedo = []
+  const history = tx.createHistory(100)
+  const loadedFonts = new Set()
+  const wordColorPicker = el('txWordColorSlot') ? createColorPicker(doc, el('txWordColorSlot'), {
+    value: '#FFD15C',
+    ariaLabel: 'Word color override',
+    showOpacity: false
+  }) : null
+  const controls=require('./controls').mount(doc,el('styleControls'),next=>{
+    if (!applyingStyleHistory && style) {
+      styleUndo.push(JSON.parse(JSON.stringify(style)))
+      if (styleUndo.length > 60) styleUndo.shift()
+      styleRedo.length = 0
+    }
+    update(next)
+    updateStyleHistoryButtons()
+  })
+  let storage
+  try {storage=win.localStorage} catch {}
+  if (!storage) storage={getItem:()=>null,setItem:()=>status('Preset storage unavailable.')}
+  const custom=JSON.parse(storage.getItem('takecut.styles')||'[]')
+  const hints=JSON.parse(storage.getItem('takecut.hints')||'[]')
+
+  function chip(parent,label,action) {
+    const button=doc.createElement('button')
+    button.type='button'
+    button.textContent=label
+    button.onclick=action
+    el(parent).appendChild(button)
+    return button
+  }
+  function hint(text) {
+    const b=chip('hints',text.slice(0,18),()=>{el('prompt').value=text})
+    b.title=text
+  }
+  hints.forEach(hint)
+  el('saveHint').onclick=()=>{
+    const value=el('prompt').value.trim()
+    if (!value) return status('Enter a guidance prompt first.')
+    if (!hints.includes(value)) {hints.push(value);hint(value);storage.setItem('takecut.hints',JSON.stringify(hints))}
+    status('Saved this prompt on your Mac.')
+  }
+
+  const languages={auto:'Detect automatically',en:'English (US)',te:'Telugu',hi:'Hindi',ta:'Tamil',kn:'Kannada',ml:'Malayalam',mr:'Marathi',bn:'Bengali',gu:'Gujarati',pa:'Punjabi',ur:'Urdu',de:'German',es:'Spanish',fr:'French',it:'Italian',pt:'Portuguese',nl:'Dutch',ar:'Arabic',ja:'Japanese',ko:'Korean',zh:'Chinese',ru:'Russian',id:'Indonesian',vi:'Vietnamese',tr:'Turkish',pl:'Polish',th:'Thai',sv:'Swedish'}
+  for (const [code,name] of Object.entries(languages)) el('language').add(new win.Option(name,code))
+  for(let i=1;i<=16;i++) el('track').add(new win.Option('V'+i+' · empty only','V'+i))
+
+  function verifyNativeMogrtHealth() {
+    const badge = el('mogrtStatusBadge')
+    if (!badge) return
+    try {
+      const okApi = mogrt && typeof mogrt.buildImportScript === 'function' && typeof mogrt.getMogrtCompatibility === 'function'
+      const exists = fs.existsSync(mogrt.DEFAULT_MOGRT_PATH)
+      const size = exists ? fs.statSync(mogrt.DEFAULT_MOGRT_PATH).size : 0
+      if (okApi && exists && size > 10000) {
+        badge.className = 'hdr-badge ready'
+        badge.textContent = 'Native MOGRT Ready'
+      } else if (!exists || size <= 10000) {
+        badge.className = 'hdr-badge warn'
+        badge.textContent = 'MOGRT Missing · Run build_caption_mogrt.jsx in AE'
+      } else {
+        badge.className = 'hdr-badge warn'
+        badge.textContent = 'MOGRT Module Uninitialized'
+      }
+    } catch (err) {
+      badge.className = 'hdr-badge warn'
+      badge.textContent = 'MOGRT Check Failed: ' + err.message
+    }
+  }
+  verifyNativeMogrtHealth()
+
+  function getOutputMode() {
+    if (el('outSrt')?.checked || plain) return 'srt'
+    if (el('outMov')?.checked) return 'mov'
+    if (el('outMogrt')?.checked) return 'mogrt'
+    return 'mogrt'
+  }
+
+  function refreshMogrtCompat() {
+    const notice = el('mogrtCompatNotice')
+    if (!notice) return
+    const outMode = getOutputMode()
+    if (outMode !== 'mogrt') {
+      notice.hidden = true
+      return
+    }
+    const compat = mogrt.getMogrtCompatibility(style || {})
+    const missingTemplate = !fs.existsSync(mogrt.DEFAULT_MOGRT_PATH)
+    if (!compat.supported) {
+      notice.className = 'mogrt-notice error'
+      notice.textContent = 'Not supported in Editable MOGRT: ' + compat.reason + ' Switch to Rendered MOV or pick another preset.'
+      notice.hidden = false
+    } else if (missingTemplate) {
+      notice.className = 'mogrt-notice'
+      notice.textContent = 'Template TakeCutCaption.mogrt not exported yet. Run scripts/build_caption_mogrt.jsx in After Effects, or choose Rendered MOV.'
+      notice.hidden = false
+    } else if (compat.partial) {
+      notice.className = 'mogrt-notice'
+      notice.textContent = 'Note: ' + compat.reason
+      notice.hidden = false
+    } else {
+      notice.className = 'mogrt-notice ok'
+      notice.textContent = 'Native Editable MOGRT ready (' + (compat.preset || 'Custom') + '). Edit words directly in Premiere Properties.'
+      notice.hidden = false
+    }
+  }
+
+  function currentPublishOptions() {
+    const renderMode = el('renderMode') ? el('renderMode').value : 'qtrle'
+    const outputMode = getOutputMode()
+    return {
+      outputMode,
+      nested: Boolean(el('mogrtNested')?.checked),
+      target:folder||session?.target||'',
+      track:el('track').value,
+      plain:outputMode==='srt',
+      exportOnly:outputMode==='srt'&&el('exportOnly').checked,
+      cueSize:Math.max(1,Math.min(20,Math.round(+el('cueSize').value)||7)),
+      separate,
+      parallel:separate&&el('parallel').checked,
+      codec:renderMode==='prores' ? 'prores' : 'qtrle',
+      rawPipe:renderMode==='qtrle-raw'
+    }
+  }
+
+  function autoPersist() {
+    if (!session || !session.words || !session.words.length) return
+    try {
+      const payload = projectStore.serializeProject({
+        session,
+        style,
+        publishOptions: currentPublishOptions(),
+        audioRef: session.persistedAudio || (session.audio && fs.existsSync(session.audio) ? session.audio : null)
+      })
+      projectStore.saveAutosave(storage, payload)
+    } catch {
+      // Ignore autosave errors
+    }
+  }
+
+  function show(screen) {
+    for (const id of ['setup','workspace','editor']) el(id).hidden=id!==screen
+    el('back').hidden=screen==='setup'
+    if (el('saveProject')) el('saveProject').hidden = screen!=='workspace' || !session
+    el('resume').hidden=screen!=='setup'||!session
+    el('auto').hidden=screen!=='workspace'
+    if (session) pausePlayback()
+    status('')
+    win.scrollTo(0,0)
+  }
+  el('back').onclick=()=>show('setup')
+  el('resume').onclick=()=>{
+    if (!session) {
+      const restored = projectStore.loadAutosave(storage)
+      if (restored) applyLoadedProject(restored)
+      else return
+    }
+    show('workspace')
+    sample()
+  }
+  el('editWords').onclick=()=>{show('editor');editor.show()}
+
+  async function task(fn) {
+    if (busy) return
+    busy=true
+    stop=false
+    const disabled=Array.from(doc.querySelectorAll('header button,#captionPanel button,#captionPanel input,#captionPanel select,#prompt')).filter(c=>!c.disabled && c.id!=='cancel')
+    disabled.forEach(c=>c.disabled=true)
+    el('cancel').hidden=false
+    try { await fn() }
+    catch(e) {status(e.message)}
+    finally {
+      disabled.forEach(c=>c.disabled=false)
+      busy=false
+      el('cancel').hidden=true
+      updateTxButtons()
+    }
+  }
+  el('cancel').onclick=()=>{stop=true;status('Stopping after the current step…')}
+
+  const pressed=(id,b)=>el(id).setAttribute('aria-pressed',String(b))
+  function syncOutputPanels() {
+    const outMode = getOutputMode()
+    if (el('mogrtOrgWrap')) el('mogrtOrgWrap').hidden = outMode !== 'mogrt'
+    if (el('movOutputWrap')) el('movOutputWrap').hidden = outMode !== 'mov'
+    if (el('auto')) {
+      el('auto').textContent = outMode === 'srt'
+        ? (el('exportOnly')?.checked ? 'Export SRT' : 'Generate Text Subtitles')
+        : (outMode === 'mogrt' ? 'Generate Editable MOGRT Captions' : 'Generate Rendered MOV Captions')
+    }
+    refreshMogrtCompat()
+  }
+
+  function mode(text) {
+    plain=text
+    if (el('outSrt') && text) el('outSrt').checked = true
+    else if (el('outSrt')?.checked && !text && el('outMogrt')) el('outMogrt').checked = true
+    pressed('motion',!plain);pressed('plain',plain)
+    for(const id of ['viewer','studio']) el(id).hidden=plain
+    if (el('output')) el('output').hidden=false
+    el('plainInfo').hidden=!plain
+    el('workspace').classList.toggle('text',plain)
+    syncOutputPanels()
+    if (session) pausePlayback()
+    sample()
+  }
+  el('plain').onclick=el('exportOnly').onchange=()=>mode(true)
+  el('motion').onclick=()=>mode(false)
+  for (const rid of ['outMogrt','outMov','outSrt']) {
+    if (el(rid)) el(rid).onchange = () => {
+      if (rid === 'outSrt') mode(true)
+      else mode(false)
+      autoPersist()
+    }
+  }
+  for (const orgId of ['mogrtIndividual','mogrtNested']) {
+    if (el(orgId)) el(orgId).onchange = () => autoPersist()
+  }
+
+  function layout(split) {
+    separate=split
+    pressed('unified',!split);pressed('separate',split)
+    el('parallel').disabled=!split
+    el('typeInfo').textContent=split?'One animated clip per caption group. Select a clip to edit its words.':'One transparent movie for the selected range.'
+  }
+  el('unified').onclick=()=>layout(false)
+  el('separate').onclick=()=>layout(true)
+  el('destination').onclick=()=>{
+    const r=cep?.fs?.showOpenDialog(false,true,'Save caption files here','',[])
+    if (r?.data?.[0]) {folder=r.data[0];el('destination').textContent=folder;el('project').checked=false}
+  }
+  el('project').onchange=()=>{folder=null;el('destination').textContent='Choose location…'}
+
+  function update(next) {
+    const prevWrapCap = style ? (Number(style.words) || 3) * (Number(style.lines) || 1) : 0
+    const nextWrapCap = next ? (Number(next.words) || 3) * (Number(next.lines) || 1) : 0
+    style=next
+    if (win.FontFace && style && style.font) {
+      const toLoad = [style.font, style.secondaryFont].filter(Boolean)
+      preloadFonts(win,toLoad,loadedFonts).catch(()=>{})
+    }
+    refreshMogrtCompat()
+    if (!session) return
+    if (!session.groupsEdited && prevWrapCap !== nextWrapCap) {
+      const stripped = session.words.map(w => {
+        const copy = { ...w }
+        delete copy.pageStart
+        delete copy.groupId
+        return copy
+      })
+      session.words = tx.freezeGroups(stripped, style)
+      transcript()
+    }
+    wordIndexMap = new WeakMap()
+    pages=group(cutWords(session,style,wordIndexMap),style)
+    autoPersist()
+    sample()
+  }
+  function updateStyleHistoryButtons() {
+    if (el('styleUndo')) el('styleUndo').disabled = busy || !styleUndo.length
+    if (el('styleRedo')) el('styleRedo').disabled = busy || !styleRedo.length
+  }
+  function set(s, recordHistory = true) {
+    if (recordHistory && style && !applyingStyleHistory) {
+      styleUndo.push(JSON.parse(JSON.stringify(style)))
+      if (styleUndo.length > 60) styleUndo.shift()
+      styleRedo.length = 0
+    }
+    applyingStyleHistory = true
+    controls.set({...s})
+    applyingStyleHistory = false
+    update(controls.get())
+    updateStyleHistoryButtons()
+  }
+  if (el('styleUndo')) el('styleUndo').onclick = () => {
+    if (!styleUndo.length) return
+    styleRedo.push(JSON.parse(JSON.stringify(style)))
+    const prev = styleUndo.pop()
+    applyingStyleHistory = true
+    set(prev, false)
+    presets()
+  }
+  if (el('styleRedo')) el('styleRedo').onclick = () => {
+    if (!styleRedo.length) return
+    styleUndo.push(JSON.parse(JSON.stringify(style)))
+    const next = styleRedo.pop()
+    applyingStyleHistory = true
+    set(next, false)
+    presets()
+  }
+  function builtIns() { return getAllPresets(styles) }
+  function list() { return [...builtIns(), ...custom] }
+
+  const thumbCanvases = []
+  function drawThumb(thumbCanvas, preset, phase) {
+    if (!win.CanvasRenderingContext2D || !thumbCanvas.getContext) return
+    const ctx = thumbCanvas.getContext('2d')
+    if (!ctx) return
+    const isKin = Boolean(preset && preset.kinetic)
+    const sampleWords = isKin
+      ? [{text:'Make',start:0,end:0.25},{text:'$25K',start:0.25,end:0.55,emphasis:true},{text:'now',start:0.55,end:0.8}]
+      : [{text:'Hey',start:0,end:0.35},{text:'world',start:0.35,end:0.75}]
+    const totalCycle = isKin ? 0.8 : 0.75
+    const t = phase % totalCycle
+    const idx = isKin ? (t >= 0.55 ? 2 : (t >= 0.25 ? 1 : 0)) : (t >= 0.35 ? 1 : 0)
+    const age = isKin ? (idx === 0 ? t : (idx === 1 ? t - 0.25 : t - 0.55)) : (idx === 0 ? t : t - 0.35)
+    draw(ctx, sampleWords, idx, age, {
+      ...preset,
+      size: isKin ? 46 : 72,
+      scale: isKin ? 115 : 135,
+      position: 52,
+      x: 50,
+      words: isKin ? 3 : 2,
+      lines: isKin ? 2 : 1
+    }, { pageAge: t, pageRemaining: Math.max(0, totalCycle - t) })
+  }
+
+  function presets() {
+    organizer?.(style.name)
+    el('presetList').textContent=''
+    thumbCanvases.length = 0
+    const customSet = new Set(custom.map(c => c.name))
+    const all = list().filter(s => presetCategory === 'All' || getPresetCategory(s, customSet) === presetCategory)
+    all.forEach((s,i)=>{
+      const b=doc.createElement('button')
+      b.type='button'
+      b.onclick=()=>{set(s);presets()}
+      b.hidden=presetCategory==='All'&&i>=4&&!expanded&&s.name!==style.name
+      b.setAttribute('aria-pressed',String(style.name===s.name))
+
+      const thumb=doc.createElement('canvas')
+      thumb.className='tc-thumb'
+      thumb.width=92
+      thumb.height=52
+      thumb.setAttribute('aria-hidden','true')
+      drawThumb(thumb, s, 0.28)
+      thumbCanvases.push({canvas:thumb, preset:s, button:b})
+
+      const label=doc.createElement('span')
+      label.textContent=s.name
+      b.append(thumb,label)
+      el('presetList').appendChild(b)
+    })
+    el('more').hidden = presetCategory !== 'All'
+    el('more').textContent=expanded?'Show less ↑':'See more ↓'
+  }
+  if (el('presetCats')) {
+    Array.from(el('presetCats').querySelectorAll('button[data-cat]')).forEach(btn => {
+      btn.onclick = () => {
+        presetCategory = btn.dataset.cat || 'All'
+        Array.from(el('presetCats').querySelectorAll('button[data-cat]')).forEach(b => {
+          b.setAttribute('aria-pressed', String(b === btn))
+        })
+        presets()
+      }
+    })
+  }
+  el('more').onclick=()=>{expanded=!expanded;presets()}
+  el('random').onclick=()=>{
+    const pick=a=>a[Math.floor(Math.random()*a.length)]
+    set({...pick(builtIns()),accent:pick(['#ffb936','#2de6fd','#fc559c','#a5ff41']),font:pick(builtIns()).font})
+    presets()
+  }
+  el('reset').onclick=()=>set(list().find(s=>s.name===style.name)||styles[0])
+  function persist(){storage.setItem('takecut.styles',JSON.stringify(custom));presets()}
+  function save(name,s) {
+    if(!name.trim()||builtIns().some(v=>v.name.toLowerCase()===name.toLowerCase())) throw new Error('Choose a unique preset name.')
+    const index=custom.findIndex(v=>v.name===name)
+    custom[index<0?custom.length:index]={...s,name,custom:true}
+    persist()
+  }
+  el('saveStyle').onclick=()=>{
+    el('newStyle').hidden=false
+    el('styleName').focus()
+  }
+  el('dismiss').onclick=()=>{el('newStyle').hidden=true}
+  el('newStyle').onsubmit=e=>{
+    e.preventDefault()
+    const name=el('styleName').value.trim()
+    if (!name) return
+    if(list().some(s=>s.name.toLowerCase()===name.toLowerCase())) return status('That preset already exists.')
+    save(name,style);set({...style,name});presets()
+    el('styleName').value=''
+    el('newStyle').hidden=true
+    status('Saved '+name+' on your Mac.')
+  }
+  set(styles[0])
+  organizer=require('./organizer').mount(doc,el('organizer'),{
+    list:()=>list().map(s=>({name:s.name,style:{...s},custom:custom.includes(s)})),
+    select:name=>{set(list().find(s=>s.name===name));presets()},
+    save,
+    remove:name=>{
+      const i=custom.findIndex(s=>s.name===name)
+      if(i<0) throw new Error('Choose a custom preset.')
+      custom.splice(i,1)
+      if(style.name===name) set(styles[0])
+      persist()
+    }
+  })
+  presets()
+
+  function updateSafeMasks() {
+    const masks = el('masks')
+    if (!masks) return
+    masks.textContent = ''
+    const master = el('safeEnabled') && el('safeEnabled').checked
+    if (!master) return
+    const checked = Array.from(doc.querySelectorAll('#safePlatforms input:checked')).map(i => i.value)
+    for (const platform of checked) {
+      const box = SAFE_ZONES[platform]
+      if (!box) continue
+      const [top, right, bottom] = box
+      const layer = doc.createElement('div')
+      layer.className = 'safe-mask-layer'
+      layer.dataset.platform = platform
+      layer.style.clipPath = 'polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,5% '+top+'%,5% '+(100-bottom)+'%,'+(100-right)+'% '+(100-bottom)+'%,'+(100-right)+'% '+top+'%,5% '+top+'%)'
+      masks.appendChild(layer)
+    }
+  }
+  if (el('safeToggle') && el('safeMenu')) {
+    el('safeToggle').onclick = () => {
+      const next = el('safeMenu').hidden
+      el('safeMenu').hidden = !next
+      el('safeToggle').setAttribute('aria-expanded', String(next))
+    }
+    doc.addEventListener('click', e => {
+      if (!el('safeMenu').hidden && !e.target.closest('.safe-wrap')) {
+        el('safeMenu').hidden = true
+        el('safeToggle').setAttribute('aria-expanded', 'false')
+      }
+    })
+    el('safeEnabled').onchange = updateSafeMasks
+    el('safePlatforms').onchange = e => {
+      if (e.target.checked && !el('safeEnabled').checked) el('safeEnabled').checked = true
+      updateSafeMasks()
+    }
+  }
+
+  function hasAudio() {
+    return Boolean(session && session.audio && fs.existsSync(session.audio))
+  }
+  function pausePlayback() {
+    silentPlaying = false
+    if (audio && typeof audio.pause === 'function') {
+      try { audio.pause() } catch {}
+    }
+    el('pause').textContent = '▶'
+  }
+
+  function sample() {
+    if (!session||plain||el('workspace').hidden) return
+    const t=Number(seek.value)+session.offset
+    el('clock').textContent=new Date(Math.max(0,t)*1000).toISOString().slice(t>=3600?11:14,19)
+    let lo=0,hi=pages.length
+    while(lo<hi){const m=(lo+hi)>>1;if(pages[m][0].start<=t)lo=m+1;else hi=m}
+    let page=pages[lo-1]
+    const nextPage = pages[lo]
+    const pageEnd = page
+      ? Math.min(session.end || session.duration || Infinity, nextPage ? nextPage[0].start : Infinity, style.extendCaption && nextPage ? Infinity : page[page.length-1].end + (style.extendCaption===false?0:.16))
+      : 0
+    if(page && t>=pageEnd) page=null
+    const j=page?page.reduce((idx,w,i)=>w.start<=t?i:idx,0):0
+    const word=page?.[j]
+    const wordIdx = word ? (wordIndexMap.has(word) ? wordIndexMap.get(word) : session.words.indexOf(word)) : -1
+    if (currentIdx !== wordIdx) {
+      currentIdx = wordIdx
+      el('transcript').querySelector('.current')?.classList.remove('current')
+      if (wordIdx >= 0 && fields[wordIdx]) fields[wordIdx].classList.add('current')
+    }
+    const gap=word&&!style.extendWord&&page[j+1]&&t>=word.end
+    const ctx = win.CanvasRenderingContext2D && canvas.getContext && canvas.getContext('2d')
+    if (ctx) {
+      const timing = page ? { pageAge: Math.max(0, t - page[0].start), pageRemaining: Math.max(0, pageEnd - t) } : undefined
+      draw(ctx,page,gap?j+.5:j,word?t-word.start:0,style,timing)
+    }
+  }
+
+  function move(t) {
+    const maxT = Math.max(0, Number(seek.max) || 0)
+    const clamped = Math.max(0, Math.min(maxT, t))
+    seek.value = clamped
+    if (hasAudio()) {
+      try { audio.currentTime = clamped } catch {}
+    }
+    sample()
+  }
+  seek.oninput=()=>move(+seek.value)
+  audio.onpause=()=>{if (!silentPlaying) el('pause').textContent='▶'}
+  audio.onplay=()=>{el('pause').textContent='Ⅱ'}
+  el('pause').onclick=()=>{
+    if (hasAudio()) {
+      if (audio.paused) audio.play().catch(e=>status(e.message))
+      else audio.pause()
+      return
+    }
+    silentPlaying = !silentPlaying
+    lastTick = Date.now()
+    el('pause').textContent = silentPlaying ? 'Ⅱ' : '▶'
+  }
+
+  if (win.CanvasRenderingContext2D) {
+    let thumbPhase = 0
+    win.setInterval(()=>{
+      if (hasAudio() && !audio.paused) {
+        seek.value = audio.currentTime
+        sample()
+      } else if (silentPlaying) {
+        const now = Date.now()
+        const dt = (now - lastTick) / 1000
+        lastTick = now
+        const next = Number(seek.value) + dt
+        if (next >= Number(seek.max)) {
+          silentPlaying = false
+          el('pause').textContent = '▶'
+        } else {
+          seek.value = next
+          sample()
+        }
+      }
+      if (!el('workspace').hidden && !plain && thumbCanvases.length) {
+        thumbPhase = (thumbPhase + 0.04) % 0.8
+        for (const item of thumbCanvases) {
+          if (!item.button.hidden) drawThumb(item.canvas, item.preset, thumbPhase)
+        }
+      }
+    }, 50)
+  }
+
+  function showTxError(msg) {
+    const err = el('txWordError')
+    if (!err) return
+    err.textContent = msg || ''
+    err.hidden = !msg
+  }
+
+  function updateTxButtons() {
+    if (el('txUndo')) el('txUndo').disabled = busy || !history.canUndo()
+    if (el('txRedo')) el('txRedo').disabled = busy || !history.canRedo()
+  }
+
+  function updateTxInspector() {
+    const insp = el('txInspector')
+    if (!insp || !session || !session.words.length) {
+      if (insp) insp.hidden = true
+      return
+    }
+    if (selectedWordIdx < 0 || selectedWordIdx >= session.words.length) {
+      selectedWordIdx = 0
+    }
+    insp.hidden = false
+    const w = session.words[selectedWordIdx]
+    const ranges = tx.getGroupRanges(session.words)
+    const rIdx = ranges.findIndex(r => selectedWordIdx >= r.startIndex && selectedWordIdx <= r.endIndex)
+    const currRange = rIdx >= 0 ? ranges[rIdx] : null
+    el('txSelectedLabel').textContent = (currRange ? 'Caption ' + (rIdx + 1) + ' of ' + ranges.length + ' · ' : '') + 'Word ' + (selectedWordIdx + 1) + ' of ' + session.words.length
+    el('txStartInput').value = w.start.toFixed(2)
+    el('txEndInput').value = w.end.toFixed(2)
+    el('txMerge').disabled = selectedWordIdx >= session.words.length - 1
+    el('txDelete').disabled = session.words.length <= 1
+    if (el('txMovePrevRow')) el('txMovePrevRow').disabled = !(currRange && rIdx > 0 && selectedWordIdx === currRange.startIndex)
+    if (el('txMoveNextRow')) el('txMoveNextRow').disabled = !(currRange && rIdx < ranges.length - 1 && selectedWordIdx === currRange.endIndex)
+    const typo = w.typography || {}
+    if (el('txWordFont')) el('txWordFont').value = typo.font || ''
+    if (el('txWordSize')) el('txWordSize').value = typo.scale ? String(typo.scale) : ''
+    if (wordColorPicker) wordColorPicker.value = typo.color || style.emphasisColor || '#FFD15C'
+    if (el('txWordIcon')) el('txWordIcon').value = typo.icon || ''
+    if (el('txWordAnim')) el('txWordAnim').value = typo.anim || ''
+    if (el('txMoveBoundary')) el('txMoveBoundary').disabled = selectedWordIdx >= session.words.length - 1
+    el('txLineBreak').setAttribute('aria-pressed', String(w.breakAfter === 'line'))
+    el('txPageBreak').setAttribute('aria-pressed', String(Boolean(currRange && selectedWordIdx === currRange.endIndex && rIdx < ranges.length - 1)))
+    if (el('txEmphWord')) el('txEmphWord').setAttribute('aria-pressed', String(Boolean(w.emphasis)))
+    if (el('txEmojiPick')) el('txEmojiPick').value = w.emoji || ''
+    if (el('txEmphasizeToggle')) el('txEmphasizeToggle').checked = Boolean(style && style.emphasis)
+    updateTxButtons()
+  }
+
+  function refreshFindHighlights() {
+    if (!session) return
+    const q = el('txFindInput') ? el('txFindInput').value : ''
+    const matchCase = el('txMatchCase') ? el('txMatchCase').checked : false
+    findMatchIndices = tx.findMatches(session.words, q, {matchCase})
+    if (findCursor >= findMatchIndices.length) findCursor = findMatchIndices.length ? 0 : -1
+    for (let i = 0; i < fields.length; i++) {
+      fields[i].classList.toggle('match', findMatchIndices.includes(i))
+    }
+    if (el('txFindCount')) {
+      el('txFindCount').textContent = q ? (findMatchIndices.length ? (Math.max(0, findCursor) + 1) + '/' + findMatchIndices.length : '0 matches') : ''
+    }
+  }
+
+  function syncActiveRowHighlight() {
+    const rows = el('transcript').querySelectorAll('.tx-row')
+    rows.forEach(r => r.classList.remove('is-active-row'))
+    const activeInput = fields[selectedWordIdx]
+    const rowEl = activeInput && activeInput.closest ? activeInput.closest('.tx-row') : null
+    if (rowEl) rowEl.classList.add('is-active-row')
+  }
+
+  function transcript(focusIndex) {
+    const txEl = el('transcript')
+    txEl.textContent=''
+    txEl.style.setProperty('--tx-font-size', (12.5 * txFontPct / 100).toFixed(1) + 'px')
+    fields=[]
+    const ranges = tx.getGroupRanges(session.words)
+
+    ranges.forEach((grp, rowIdx) => {
+      const row = doc.createElement('div')
+      row.className = 'tx-row'
+      row.dataset.groupId = grp.groupId
+
+      const timeEl = doc.createElement('time')
+      timeEl.className = 'tx-row-time'
+      const tStart = grp.words[0].start
+      timeEl.textContent = new Date(Math.max(0, tStart) * 1000).toISOString().slice(tStart >= 3600 ? 11 : 14, 19)
+      timeEl.hidden = !showTimestamps
+      row.appendChild(timeEl)
+
+      const wordsBox = doc.createElement('div')
+      wordsBox.className = 'tx-row-words'
+
+      grp.words.forEach((w, posInRow) => {
+        const idx = grp.startIndex + posInRow
+        const wrap = doc.createElement('span')
+        wrap.className = 'tx-word-wrap'
+
+        const f = doc.createElement('input')
+        f.type = 'text'
+        f.value = w.text
+        f.className = 'tx-word'
+        if (idx === selectedWordIdx) f.classList.add('selected')
+        if (w.emphasis) f.classList.add('emph-word')
+        f.title = w.start.toFixed(2) + 's – ' + w.end.toFixed(2) + 's'
+        f.setAttribute('aria-label', w.text + ' at ' + w.start.toFixed(2) + 's')
+        const resize = () => { f.style.width = Math.max(2, f.value.length + 0.5) + 'ch' }
+
+        f.onfocus = () => {
+          selectedWordIdx = idx
+          showTxError('')
+          fields.forEach((inp, k) => inp.classList.toggle('selected', k === idx))
+          syncActiveRowHighlight()
+          updateTxInspector()
+          pausePlayback()
+          move(w.start - session.offset + .001)
+          f.select()
+        }
+        f.onclick = () => {
+          pausePlayback()
+          move(w.start - session.offset + .001)
+        }
+        f.oninput = () => {
+          resize()
+          const trimmed = f.value.trim()
+          if (trimmed !== w.text) {
+            history.push(session.words)
+            w.text = trimmed
+          }
+          update(style)
+          updateTxButtons()
+        }
+        f.onkeydown = e => {
+          if (e.key === 'Enter') {
+            e.preventDefault()
+            const cur = typeof f.selectionStart === 'number' ? f.selectionStart : f.value.length
+            if (cur === 0 && posInRow > 0) {
+              commitTxMutation(tx.splitCaptionAt(session.words, idx, 'before'))
+            } else if (cur > 0 && cur < f.value.length) {
+              const left = f.value.slice(0, cur).trim()
+              const right = f.value.slice(cur).trim()
+              if (left && right) {
+                const sp = tx.splitWord(session.words, idx, [left, right])
+                if (sp.ok) {
+                  const splitCap = tx.splitCaptionAt(sp.words, idx, 'after')
+                  if (splitCap.ok) commitTxMutation(splitCap)
+                  else commitTxMutation(sp)
+                }
+              }
+            } else if (posInRow < grp.words.length - 1) {
+              commitTxMutation(tx.splitCaptionAt(session.words, idx, 'after'))
+            }
+          } else if (e.key === 'Backspace' && posInRow === 0 && rowIdx > 0) {
+            const selStart = typeof f.selectionStart === 'number' ? f.selectionStart : 0
+            const selEnd = typeof f.selectionEnd === 'number' ? f.selectionEnd : 0
+            if (selStart === 0 && selEnd === 0) {
+              e.preventDefault()
+              commitTxMutation(tx.mergeCaptionWithPrev(session.words, idx))
+            }
+          }
+        }
+        resize()
+        wrap.appendChild(f)
+
+        if (w.breakAfter === 'line') {
+          const badge = doc.createElement('button')
+          badge.type = 'button'
+          badge.className = 'tx-break-badge'
+          badge.textContent = '↵'
+          badge.title = 'Visual line break within this caption (click to remove)'
+          badge.onclick = () => {
+            selectedWordIdx = idx
+            commitTxMutation(tx.toggleBreak(session.words, idx, 'line'))
+          }
+          wrap.appendChild(badge)
+        }
+
+        if (posInRow < grp.words.length - 1) {
+          const slash = doc.createElement('button')
+          slash.type = 'button'
+          slash.className = 'tx-slash'
+          slash.textContent = '/'
+          slash.title = 'Split caption after "' + w.text + '" (Shift+click to move remaining words to next caption)'
+          slash.setAttribute('aria-label', 'Split caption after ' + w.text)
+          slash.onclick = e => {
+            selectedWordIdx = idx
+            if (e.shiftKey) commitTxMutation(tx.moveBoundaryAfter(session.words, idx))
+            else commitTxMutation(tx.splitCaptionAt(session.words, idx, 'after'))
+          }
+          wrap.appendChild(slash)
+        }
+
+        wordsBox.appendChild(wrap)
+        if (w.breakAfter === 'line') {
+          const br = doc.createElement('span')
+          br.className = 'tx-break-line'
+          wordsBox.appendChild(br)
+        }
+        fields[idx] = f
+      })
+
+      row.appendChild(wordsBox)
+
+      const rowActions = doc.createElement('div')
+      rowActions.className = 'tx-row-actions'
+      const emojiWord = grp.words.find(gw => gw.emoji)
+      const emojiBtn = doc.createElement('button')
+      emojiBtn.type = 'button'
+      emojiBtn.className = 'tx-row-btn tx-row-emoji'
+      emojiBtn.textContent = emojiWord ? emojiWord.emoji : '☺'
+      emojiBtn.title = 'Toggle/cycle emoji on this caption'
+      emojiBtn.onclick = () => {
+        selectedWordIdx = grp.startIndex
+        const next = tx.cloneWords(session.words)
+        const target = next[grp.startIndex]
+        const cycle = ['', '🔥', '🚀', '💡', '💰', '🎯', '🎬']
+        const nextEmoji = cycle[(cycle.indexOf(target.emoji || '') + 1) % cycle.length]
+        if (nextEmoji) target.emoji = nextEmoji
+        else delete target.emoji
+        commitTxMutation({ ok: true, words: next, newIndex: grp.startIndex }, false)
+      }
+
+      const delRowBtn = doc.createElement('button')
+      delRowBtn.type = 'button'
+      delRowBtn.className = 'tx-row-btn tx-row-del'
+      delRowBtn.textContent = '🗑'
+      delRowBtn.title = 'Delete this caption row'
+      delRowBtn.setAttribute('aria-label', 'Delete caption ' + (rowIdx + 1))
+      delRowBtn.onclick = () => {
+        commitTxMutation(tx.deleteCaptionGroup(session.words, rowIdx))
+      }
+
+      rowActions.append(emojiBtn, delRowBtn)
+      row.appendChild(rowActions)
+      txEl.appendChild(row)
+    })
+
+    currentIdx = -1
+    syncActiveRowHighlight()
+    refreshFindHighlights()
+    updateTxInspector()
+    if (typeof focusIndex === 'number' && fields[focusIndex]) {
+      fields[focusIndex].focus()
+    }
+  }
+
+  function commitTxMutation(res, lockGroups = true) {
+    if (!res.ok) {
+      showTxError(res.error)
+      return false
+    }
+    showTxError('')
+    history.push(session.words)
+    session.words = res.words
+    if (lockGroups) session.groupsEdited = true
+    if (typeof res.newIndex === 'number') selectedWordIdx = res.newIndex
+    selectedWordIdx = Math.max(0, Math.min(session.words.length - 1, selectedWordIdx))
+    transcript(selectedWordIdx)
+    update(style)
+    return true
+  }
+
+  function txBounds() {
+    return {
+      minStart: session ? session.offset || 0 : 0,
+      maxEnd: session ? (session.end || session.duration || Infinity) : Infinity
+    }
+  }
+
+  if (el('txUndo')) el('txUndo').onclick = () => {
+    if (!session) return
+    const prev = history.undo(session.words)
+    if (!prev) return
+    session.words = prev
+    selectedWordIdx = Math.min(selectedWordIdx, session.words.length - 1)
+    showTxError('')
+    transcript(selectedWordIdx)
+    update(style)
+  }
+  if (el('txRedo')) el('txRedo').onclick = () => {
+    if (!session) return
+    const next = history.redo(session.words)
+    if (!next) return
+    session.words = next
+    selectedWordIdx = Math.min(selectedWordIdx, session.words.length - 1)
+    showTxError('')
+    transcript(selectedWordIdx)
+    update(style)
+  }
+  if (el('txFindToggle')) el('txFindToggle').onclick = () => {
+    const showFind = el('txFindBar').hidden
+    el('txFindBar').hidden = !showFind
+    el('txFindToggle').setAttribute('aria-expanded', String(showFind))
+    if (showFind) el('txFindInput').focus()
+  }
+  if (el('txFindInput')) el('txFindInput').oninput = () => { findCursor = 0; refreshFindHighlights() }
+  if (el('txMatchCase')) el('txMatchCase').onchange = () => { findCursor = 0; refreshFindHighlights() }
+  if (el('txFindNext')) el('txFindNext').onclick = () => {
+    if (!findMatchIndices.length) return
+    findCursor = (findCursor + 1) % findMatchIndices.length
+    refreshFindHighlights()
+    fields[findMatchIndices[findCursor]]?.focus()
+  }
+  if (el('txFindPrev')) el('txFindPrev').onclick = () => {
+    if (!findMatchIndices.length) return
+    findCursor = (findCursor - 1 + findMatchIndices.length) % findMatchIndices.length
+    refreshFindHighlights()
+    fields[findMatchIndices[findCursor]]?.focus()
+  }
+  if (el('txReplaceOne')) el('txReplaceOne').onclick = () => {
+    if (!session || !findMatchIndices.length) return showTxError('No match selected to replace.')
+    const targetIdx = findMatchIndices[Math.max(0, findCursor)]
+    const res = tx.replaceInWords(session.words, el('txFindInput').value, el('txReplaceInput').value, {
+      matchCase: el('txMatchCase').checked,
+      index: targetIdx
+    })
+    if (commitTxMutation(res)) status('Replaced word ' + (targetIdx + 1) + '.')
+  }
+  if (el('txReplaceAll')) el('txReplaceAll').onclick = () => {
+    if (!session) return
+    const res = tx.replaceInWords(session.words, el('txFindInput').value, el('txReplaceInput').value, {
+      matchCase: el('txMatchCase').checked,
+      index: -1
+    })
+    if (commitTxMutation(res)) status('Replaced ' + res.count + ' occurrence' + (res.count === 1 ? '' : 's') + '.')
+  }
+  if (el('txInsertBefore')) el('txInsertBefore').onclick = () => session && commitTxMutation(tx.insertWord(session.words, selectedWordIdx, 'before', 'word', txBounds()))
+  if (el('txInsertAfter')) el('txInsertAfter').onclick = () => session && commitTxMutation(tx.insertWord(session.words, selectedWordIdx, 'after', 'word', txBounds()))
+  if (el('txSplit')) el('txSplit').onclick = () => session && commitTxMutation(tx.splitWord(session.words, selectedWordIdx))
+  if (el('txMerge')) el('txMerge').onclick = () => session && commitTxMutation(tx.mergeWords(session.words, selectedWordIdx, 'next'))
+  if (el('txLineBreak')) el('txLineBreak').onclick = () => session && commitTxMutation(tx.toggleBreak(session.words, selectedWordIdx, 'line'))
+  if (el('txPageBreak')) el('txPageBreak').onclick = () => session && commitTxMutation(tx.toggleBoundaryAfter(session.words, selectedWordIdx))
+  if (el('txMovePrevRow')) el('txMovePrevRow').onclick = () => session && commitTxMutation(tx.moveWordBetweenRows(session.words, selectedWordIdx, 'prev'))
+  if (el('txMoveNextRow')) el('txMoveNextRow').onclick = () => session && commitTxMutation(tx.moveWordBetweenRows(session.words, selectedWordIdx, 'next'))
+  if (el('txMoveBoundary')) el('txMoveBoundary').onclick = () => session && commitTxMutation(tx.moveBoundaryAfter(session.words, selectedWordIdx))
+  if (el('txTimestampsToggle')) el('txTimestampsToggle').onchange = () => {
+    showTimestamps = el('txTimestampsToggle').checked
+    if (session) transcript()
+  }
+  if (el('txFontMinus')) el('txFontMinus').onclick = () => {
+    txFontPct = Math.max(80, txFontPct - 10)
+    if (el('txFontSizeLabel')) el('txFontSizeLabel').textContent = txFontPct + '%'
+    el('transcript').style.setProperty('--tx-font-size', (12.5 * txFontPct / 100).toFixed(1) + 'px')
+  }
+  if (el('txFontPlus')) el('txFontPlus').onclick = () => {
+    txFontPct = Math.min(150, txFontPct + 10)
+    if (el('txFontSizeLabel')) el('txFontSizeLabel').textContent = txFontPct + '%'
+    el('transcript').style.setProperty('--tx-font-size', (12.5 * txFontPct / 100).toFixed(1) + 'px')
+  }
+  if (el('txResetEdits')) el('txResetEdits').onclick = () => {
+    if (!session || !session.initialWords) return
+    history.push(session.words)
+    session.words = tx.cloneWords(session.initialWords)
+    selectedWordIdx = 0
+    transcript(0)
+    update(style)
+    status('Transcript edits reset.')
+  }
+  if (el('txDetectEmojis')) el('txDetectEmojis').onclick = () => {
+    set({ ...style, emojis: true })
+    presets()
+    status('Emoji detection enabled.')
+  }
+  if (el('txSyncPremiere')) el('txSyncPremiere').onclick = () => task(async () => {
+    if (!session) return
+    status('Reading editable MOGRTs from Premiere timeline…')
+    const raw = await call(mogrt.buildReadMogrtsScript(session.id))
+    const idx = String(raw).indexOf('[')
+    if (idx === -1) throw new Error('No TakeCut editable MOGRTs found on the active sequence.')
+    const clips = JSON.parse(String(raw).slice(idx))
+    const res = mogrt.syncPremiereEditsToWords(session.words, clips, style)
+    if (!res.syncedCount) {
+      status('Premiere MOGRT captions already match TakeCut transcript.')
+      return
+    }
+    history.push(session.words)
+    session.words = res.words
+    selectedWordIdx = Math.min(selectedWordIdx, session.words.length - 1)
+    transcript(selectedWordIdx)
+    update(style)
+    status('Synced ' + res.syncedCount + ' caption' + (res.syncedCount === 1 ? '' : 's') + ' from Premiere Properties.')
+  })
+  if (el('txEmphasizeToggle')) el('txEmphasizeToggle').onchange = () => {
+    const on = el('txEmphasizeToggle').checked
+    const kwInput = doc.querySelector('#styleControls [name="useKeywords"]')
+    if (kwInput) {
+      kwInput.checked = on
+      kwInput.dispatchEvent(new win.Event('input'))
+    }
+  }
+  if (el('txEmphWord')) el('txEmphWord').onclick = () => {
+    if (!session) return
+    const next = tx.cloneWords(session.words)
+    const w = next[selectedWordIdx]
+    if (w) w.emphasis = !w.emphasis
+    commitTxMutation({ ok: true, words: next, newIndex: selectedWordIdx }, false)
+  }
+  function updateSelectedWordTypo(mutator) {
+    if (!session || selectedWordIdx < 0 || selectedWordIdx >= session.words.length) return
+    const next = tx.cloneWords(session.words)
+    const w = next[selectedWordIdx]
+    w.typography = { ...(w.typography || {}) }
+    mutator(w.typography, w)
+    if (!Object.keys(w.typography).length) delete w.typography
+    commitTxMutation({ ok: true, words: next, newIndex: selectedWordIdx }, false)
+  }
+  if (el('txWordFont')) el('txWordFont').onchange = () => updateSelectedWordTypo(t => {
+    const val = el('txWordFont').value
+    if (val) t.font = val
+    else delete t.font
+  })
+  if (el('txWordSize')) el('txWordSize').onchange = () => updateSelectedWordTypo(t => {
+    const n = Number(el('txWordSize').value)
+    if (n >= 50 && n <= 320) t.scale = n
+    else delete t.scale
+  })
+  if (wordColorPicker) wordColorPicker.oninput = () => updateSelectedWordTypo(t => {
+    t.color = wordColorPicker.value
+  })
+  if (el('txWordIcon')) el('txWordIcon').onchange = () => updateSelectedWordTypo(t => {
+    const val = el('txWordIcon').value
+    if (val) t.icon = val
+    else delete t.icon
+  })
+  if (el('txWordAnim')) el('txWordAnim').onchange = () => updateSelectedWordTypo(t => {
+    const val = el('txWordAnim').value
+    if (val) t.anim = val
+    else delete t.anim
+  })
+  if (el('txWordReset')) el('txWordReset').onclick = () => {
+    if (!session) return
+    const next = tx.cloneWords(session.words)
+    const w = next[selectedWordIdx]
+    if (w) {
+      delete w.typography
+      delete w.emphasis
+    }
+    commitTxMutation({ ok: true, words: next, newIndex: selectedWordIdx }, false)
+  }
+  if (el('txEmojiPick')) el('txEmojiPick').onchange = () => {
+    if (!session) return
+    const next = tx.cloneWords(session.words)
+    const w = next[selectedWordIdx]
+    if (w) {
+      if (el('txEmojiPick').value) w.emoji = el('txEmojiPick').value
+      else delete w.emoji
+    }
+    commitTxMutation({ ok: true, words: next, newIndex: selectedWordIdx }, false)
+  }
+  if (el('txDelete')) el('txDelete').onclick = () => session && commitTxMutation(tx.deleteWord(session.words, selectedWordIdx))
+  if (el('txStartInput')) el('txStartInput').onchange = () => session && commitTxMutation(tx.updateWordTiming(session.words, selectedWordIdx, Number(el('txStartInput').value), Number(el('txEndInput').value), txBounds()))
+  if (el('txEndInput')) el('txEndInput').onchange = () => session && commitTxMutation(tx.updateWordTiming(session.words, selectedWordIdx, Number(el('txStartInput').value), Number(el('txEndInput').value), txBounds()))
+  if (el('txStartMinus')) el('txStartMinus').onclick = () => session && commitTxMutation(tx.nudgeWordTiming(session.words, selectedWordIdx, 'start', -0.05, txBounds()))
+  if (el('txStartPlus')) el('txStartPlus').onclick = () => session && commitTxMutation(tx.nudgeWordTiming(session.words, selectedWordIdx, 'start', 0.05, txBounds()))
+  if (el('txEndMinus')) el('txEndMinus').onclick = () => session && commitTxMutation(tx.nudgeWordTiming(session.words, selectedWordIdx, 'end', -0.05, txBounds()))
+  if (el('txEndPlus')) el('txEndPlus').onclick = () => session && commitTxMutation(tx.nudgeWordTiming(session.words, selectedWordIdx, 'end', 0.05, txBounds()))
+
+  el('expand').onclick=()=>{
+    expanded = !expanded
+    if (el('txEditorBody')) el('txEditorBody').hidden = !expanded
+    el('expand').textContent = expanded ? '⌃' : '⌄'
+    el('expand').setAttribute('aria-expanded', String(expanded))
+  }
+
+  let dragStartStyle = null
+  function previewDragPosition(nextX, nextY) {
+    if (!style) return
+    style.x = nextX
+    style.position = nextY
+    const xEl = doc.querySelector('#styleControls input[name="x"]')
+    const yEl = doc.querySelector('#styleControls input[name="position"]')
+    if (xEl) {
+      xEl.value = String(nextX)
+      if (xEl.nextElementSibling) xEl.nextElementSibling.value = nextX + '%'
+    }
+    if (yEl) {
+      yEl.value = String(nextY)
+      if (yEl.nextElementSibling) yEl.nextElementSibling.value = nextY + '%'
+    }
+    sample()
+  }
+  function coordsFromEvent(e) {
+    const box=canvas.getBoundingClientRect()
+    if (!box.width || !box.height) return null
+    return {
+      x: Math.max(0, Math.min(100, Math.round(100*(e.clientX-box.left)/box.width))),
+      y: Math.max(0, Math.min(100, Math.round(100*(e.clientY-box.top)/box.height)))
+    }
+  }
+  canvas.addEventListener('mousedown', e => {
+    const pt = coordsFromEvent(e)
+    if (!pt || !style) return
+    dragging = true
+    dragStartStyle = JSON.parse(JSON.stringify(style))
+    previewDragPosition(pt.x, pt.y)
+  })
+  win.addEventListener('mousemove', e => {
+    if (!dragging) return
+    const pt = coordsFromEvent(e)
+    if (pt) previewDragPosition(pt.x, pt.y)
+  })
+  win.addEventListener('mouseup', () => {
+    if (!dragging) return
+    dragging = false
+    if (dragStartStyle && style && (dragStartStyle.x !== style.x || dragStartStyle.position !== style.position)) {
+      styleUndo.push(dragStartStyle)
+      if (styleUndo.length > 60) styleUndo.shift()
+      styleRedo.length = 0
+      applyingStyleHistory = true
+      controls.set({...style})
+      applyingStyleHistory = false
+      update(controls.get())
+      updateStyleHistoryButtons()
+    }
+    dragStartStyle = null
+  })
+
+  el('resetX').onclick=()=>set({...style,x:50})
+  el('resetY').onclick=()=>{
+    const basePreset = list().find(s=>s.name===style.name)
+    set({...style,position:basePreset ? basePreset.position : 66})
+  }
+  el('fill').onclick=()=>{
+    const wide=el('stage').style.maxWidth==='100%'
+    el('stage').style.maxWidth=wide?fit():'100%'
+    el('fill').textContent=wide?'Fill ↗':'Fit ↙'
+  }
+  const fit=()=>session ? Math.round(session.width/session.height*46)+'vh' : '100%'
+  el('clearFrame').onclick=()=>{el('stage').style.backgroundImage=''}
+  async function frame() {
+    const url=await require('./still').capture(call,session)
+    el('stage').style.backgroundImage='url("'+url+'")'
+  }
+  el('frame').onclick=()=>task(async()=>{await frame();status('Preview frame updated.')})
+  win.addEventListener('unload',()=>session?.cleanup())
+
+  function applyLoadedProject(loaded) {
+    session?.cleanup()
+    session = loaded.session
+    history.clear()
+    selectedWordIdx = 0
+    if (loaded.style && Object.keys(loaded.style).length) {
+      set(loaded.style)
+      presets()
+    }
+    session.words = tx.freezeGroups(session.words, style)
+    session.groupsEdited = true
+    session.initialWords = tx.cloneWords(session.words)
+    if (loaded.publishOptions) {
+      if (typeof loaded.publishOptions.separate === 'boolean') layout(loaded.publishOptions.separate)
+      if (loaded.publishOptions.track && el('track')) el('track').value = loaded.publishOptions.track
+      if (typeof loaded.publishOptions.cueSize === 'number' && el('cueSize')) el('cueSize').value = loaded.publishOptions.cueSize
+      if (loaded.publishOptions.outputMode === 'mov' && el('outMov')) el('outMov').checked = true
+      else if (loaded.publishOptions.outputMode === 'srt' && el('outSrt')) el('outSrt').checked = true
+      else if (loaded.publishOptions.outputMode === 'mogrt' && el('outMogrt')) el('outMogrt').checked = true
+      if (typeof loaded.publishOptions.nested === 'boolean') {
+        if (el('mogrtNested')) el('mogrtNested').checked = loaded.publishOptions.nested
+        if (el('mogrtIndividual')) el('mogrtIndividual').checked = !loaded.publishOptions.nested
+      }
+    }
+    if (hasAudio()) {
+      audio.src = pathToFileURL(session.audio).href
+      audio.onloadedmetadata = () => { audio.currentTime = Number(seek.value) }
+    } else {
+      audio.removeAttribute('src')
+    }
+    seek.max = Math.max(0.1, (session.end || session.duration) - (session.offset || 0))
+    seek.value = Math.max(0, session.words[0].start - (session.offset || 0) + .001)
+    canvas.width = Math.round(session.width*Math.min(1,1080/Math.max(session.width,session.height)))
+    canvas.height = Math.round(session.height*Math.min(1,1080/Math.max(session.width,session.height)))
+    el('stage').style.maxWidth = fit()
+    el('stage').style.backgroundImage = ''
+    el('fill').textContent = 'Fill ↗'
+    show('workspace')
+    transcript()
+    update(style)
+    mode(Boolean(loaded.publishOptions?.plain))
+    if (el('refreshAudio')) el('refreshAudio').hidden = false
+    if (el('updateInPlaceWrap')) {
+      const hasPlaced = Boolean(session.renderedClips && session.renderedClips.length)
+      el('updateInPlaceWrap').hidden = !hasPlaced
+      if (el('updateInPlace')) el('updateInPlace').checked = false
+    }
+    if (!hasAudio()) {
+      status('Project loaded. Original temp audio was removed; silent preview active or click ↻ Audio to regenerate.')
+    } else {
+      status('Project loaded.')
+    }
+  }
+
+  function handleSaveProject() {
+    if (!session) return
+    let chosen
+    if (cep?.fs?.showSaveDialogEx) {
+      const res = cep.fs.showSaveDialogEx('Save TakeCut project', session.target || '', ['takecut.json','json'], 'captions.takecut.json')
+      chosen = res?.data
+    } else if (cep?.fs?.showOpenDialog) {
+      const res = cep.fs.showOpenDialog(false, true, 'Choose folder for TakeCut project', '', [])
+      if (res?.data?.[0]) chosen = path.join(res.data[0], 'captions.takecut.json')
+    }
+    if (!chosen) return
+    const payload = projectStore.serializeProject({
+      session,
+      style,
+      publishOptions: currentPublishOptions(),
+      audioRef: session.persistedAudio || null
+    })
+    const savedPath = projectStore.saveProject(chosen, payload, session.audio)
+    session.projectFile = savedPath
+    const audioDir = path.dirname(savedPath)
+    if (payload.audioFile || fs.existsSync(path.join(audioDir, path.basename(savedPath).replace(/\.takecut\.json$|\.json$/i, '') + '.audio.wav'))) {
+      const audioName = path.basename(savedPath).replace(/\.takecut\.json$|\.json$/i, '') + '.audio.wav'
+      const candidate = path.join(audioDir, audioName)
+      if (fs.existsSync(candidate)) {
+        session.persistedAudio = candidate
+        session.audio = candidate
+      }
+    }
+    autoPersist()
+    status('Saved project to ' + savedPath)
+  }
+
+  function handleOpenProject() {
+    const res = cep?.fs?.showOpenDialog(false, false, 'Open TakeCut project (.takecut.json)', '', ['json'])
+    const file = res?.data?.[0]
+    if (!file) return
+    const loaded = projectStore.loadProject(file)
+    applyLoadedProject(loaded)
+  }
+
+  if (el('saveProject')) el('saveProject').onclick = () => {
+    try { handleSaveProject() } catch (e) { status(e.message) }
+  }
+  if (el('openProject')) el('openProject').onclick = () => {
+    try { handleOpenProject() } catch (e) { status(e.message) }
+  }
+  if (el('openProjectWs')) el('openProjectWs').onclick = () => {
+    try { handleOpenProject() } catch (e) { status(e.message) }
+  }
+
+  if (projectStore.loadAutosave(storage)) {
+    el('resume').hidden = false
+  }
+
+  if (el('refreshAudio')) el('refreshAudio').onclick = () => task(async () => {
+    if (!session) return
+    pausePlayback()
+    const fresh = await exportPreviewAudio(call, status, session, () => stop)
+    if (typeof session.cleanup === 'function') session.cleanup()
+    session.audio = fresh.audio
+    session.persistedAudio = fresh.audio
+    session.audioAvailable = true
+    session.cleanup = fresh.cleanup
+    audio.src = pathToFileURL(fresh.audio).href
+    audio.onloadedmetadata = () => { audio.currentTime = Number(seek.value) }
+    autoPersist()
+    status('Preview audio refreshed from sequence. Corrections preserved.')
+  })
+
+  el('start').onclick=()=>task(async()=>{
+    const next=await prepare(call,status,{scope:el('range').checked?'range':'full',language:el('language').value,
+      prompt:el('prompt').value,translate:el('translate').checked,vad:el('vad').checked,cancelled:()=>stop})
+    audio.src=pathToFileURL(next.audio).href
+    session?.cleanup()
+    const frozenWords = autoAnalyzeTranscript(tx.freezeGroups(next.words, style), style)
+    session={...next, words:frozenWords, initialWords:tx.cloneWords(frozenWords), groupsEdited:false, renderedClips:[]}
+    if (el('refreshAudio')) el('refreshAudio').hidden = false
+    if (el('updateInPlaceWrap')) el('updateInPlaceWrap').hidden = true
+    if (el('updateInPlace')) el('updateInPlace').checked = false
+    history.clear()
+    selectedWordIdx=0
+    seek.max=next.end-next.offset
+    seek.value=next.words[0].start-next.offset+.001
+    audio.onloadedmetadata=()=>{audio.currentTime=Number(seek.value)}
+    canvas.width=Math.round(next.width*Math.min(1,1080/Math.max(next.width,next.height)))
+    canvas.height=Math.round(next.height*Math.min(1,1080/Math.max(next.width,next.height)))
+    el('stage').style.maxWidth=fit()
+    el('stage').style.backgroundImage=''
+    el('fill').textContent='Fill ↗'
+    show('workspace')
+    transcript()
+    await fonts
+    update(style)
+    if (el('outMogrt')) el('outMogrt').checked = true
+    if (el('mogrtIndividual')) el('mogrtIndividual').checked = true
+    mode(false)
+    if(el('videoPreview').checked) {
+      try {await frame()} catch(e) {status('Transcript ready. '+e.message)}
+    }
+  })
+
+  el('auto').onclick=()=>task(async()=>{
+    pausePlayback()
+    const valid = tx.validateWords(session.words, txBounds())
+    if (!valid.ok) throw new Error(valid.error)
+    const fontQueue = [style.font, style.secondaryFont, ...session.words.map(w => w.typography?.font)].filter(Boolean)
+    await preloadFonts(win, fontQueue, loadedFonts).catch(()=>{})
+    await Promise.all(fontQueue.map(f => doc.fonts.load((style.weight||400)+' 60px "'+f+'"').catch(()=>{})))
+    const baseOpts = currentPublishOptions()
+    const replaceMode = Boolean(el('updateInPlace') && el('updateInPlace').checked && session.renderedClips && session.renderedClips.length)
+    const options={
+      ...baseOpts,
+      placementMode: replaceMode ? 'replace' : 'place',
+      previousClips: session.renderedClips || [],
+      updateExisting: replaceMode,
+      onRendered: clips => {
+        session.renderedClips = clips
+        if (el('updateInPlaceWrap')) el('updateInPlaceWrap').hidden = !clips.length
+        autoPersist()
+      }
+    }
+    const words=plain?session.words:cutWords(session,style,wordIndexMap)
+    status(await require('./publish').publish(call,{...session,words},style,options,status,()=>stop,()=>doc.createElement('canvas')))
+  })
+}
+module.exports={mount,cutWords}
