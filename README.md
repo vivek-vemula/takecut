@@ -1,0 +1,48 @@
+# TakeCut for Adobe Premiere Pro
+
+TakeCut is a CEP panel for editing captions and rough cuts on Apple silicon Macs. It transcribes dialogue locally with Whisper. You can edit the transcript, style captions, and place them on the active sequence as editable motion graphics, a transparent movie, or a subtitle track. You can also export an SRT.
+
+[Preview the presets](https://github.com/vivek-vemula/takecut/blob/main/docs/qa/qa_29_presets_render_sheet.png) · [See the editable graphics](https://github.com/vivek-vemula/takecut/blob/main/docs/qa/qa_all_24_mogrts_render_sheet.png) · [Read the 6.2.1 QA report](https://github.com/vivek-vemula/takecut/blob/main/docs/qa/TakeCut-QA-Report.md)
+
+## Install on macOS
+
+The reference setup is **Premiere Pro 2027 with CEP 12** in its standard location under `/Applications`. The bundled Whisper executable requires Apple silicon. TakeCut uses Homebrew's `ffmpeg` and `ffprobe` in `/opt/homebrew/bin`.
+
+1. Save your project and quit Premiere. Install FFmpeg with `brew install ffmpeg`.
+2. If you have the packaged **TakeCut-macOS-arm64.zip**, unzip it, open Terminal in the extracted `local.vivek.takecut` folder and run `bash install.sh`. For a source checkout, use these commands instead with a GitHub account that can read this repository.
+
+   ```sh
+   brew install git-lfs
+   git lfs install
+   git clone https://github.com/vivek-vemula/takecut.git
+   cd takecut
+   git lfs pull
+   bash install.sh
+   ```
+
+3. This is an unsigned development panel. If your Mac does not already allow unsigned CEP 12 extensions, review [Adobe's CEP guide](https://github.com/Adobe-CEP/CEP-Resources/blob/master/CEP_12.x/Documentation/CEP%2012%20HTML%20Extension%20Cookbook.md) before enabling that setting. It applies to **all CEP 12 extensions** for your account. The installer leaves this preference unchanged. To enable it for local development, run `defaults write com.adobe.CSXS.12 PlayerDebugMode 1`.
+4. Start Premiere, open a project, then choose **Window → Extensions → TakeCut**.
+
+The installer checks the full Whisper model and both motion graphics templates. If the model check fails, use the Git LFS checkout above. A source ZIP containing an LFS pointer cannot transcribe audio.
+
+**Update or uninstall** by quitting Premiere and moving `~/Library/Application Support/Adobe/CEP/extensions/local.vivek.takecut` outside the extensions directory. For an update, run the new installer and keep the old folder as a backup. The installer refuses to overwrite an existing panel.
+
+## Caption a sequence
+
+1. Open a sequence with audible dialogue. Choose **Full sequence** or set In and Out points and select **In/Out points**.
+2. Pick the audio language, optionally add names or spellings to the guidance prompt, then click **Transcribe**.
+3. Correct the transcript and choose an output.
+   - **Styled → Editable MOGRT** places graphics you can edit in Premiere Properties. The panel flags presets with limited support.
+   - **Styled → Rendered MOV** preserves the full animation for all 29 presets. Keep the rendered media with your project.
+   - **Text-only** creates subtitles. Select **Export SRT only** for a standalone file.
+4. Generate the captions and review timing on the timeline. Save a `.takecut.json` project to resume editing later.
+
+For a separate source video, expand the rough cut controls, analyze the clip, and review the proposed removals before importing the edit.
+
+## Develop and package
+
+The repo root is the CEP source. `CSXS/manifest.xml` loads `index.html`, which starts `panel.js`. The panel uses the Node runtime provided by CEP. Both After Effects templates are prebuilt in `assets/`. The authoring scripts in `scripts/` resolve that directory relative to the checkout.
+
+- Run `node --test tests/*.test.js` with Node.js 22+ and Python 3 for caption, timeline XML and simulated Premiere host tests.
+- Run `bash install.sh --package` with the LFS model present to create `dist/TakeCut-macOS-arm64.zip`. The archive includes the installer, the runtime, licenses and the full speech model. It excludes debugging settings, tests, authoring scripts, reports and demos.
+- Find the original working notes, separate tooling and preliminary guide in the [initial import](https://github.com/vivek-vemula/takecut/tree/e9e2f394692130b5ffa5424adc65b984a9985fb2/outputs).

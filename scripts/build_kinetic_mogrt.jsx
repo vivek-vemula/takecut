@@ -10,9 +10,9 @@
  * without overlap or re-rendering.
  */
 (function () {
-  var OUT_DIR = "/Users/vivekvemula/Documents/Codex/2026-12-16/i-want-you-to-install-this/outputs/TakeCut/assets";
+  var OUT_DIR = new File($.fileName).parent.parent.fsName + "/assets";
   var OUT_FILE = OUT_DIR + "/TakeCutKinetic.mogrt";
-  var LOG_FILE = "/Users/vivekvemula/Documents/Codex/2026-12-16/i-want-you-to-install-this/work/kinetic-mogrt-build.log";
+  var LOG_FILE = OUT_DIR + "/kinetic-mogrt-build.log";
 
   function addSlider(fx, comp, name, uiName, val) {
     var eff = fx.addProperty("ADBE Slider Control");

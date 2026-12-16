@@ -10,9 +10,9 @@
  * - Works in Premiere Pro with After Effects closed once exported
  */
 (function () {
-  var OUT_DIR = "/Users/vivekvemula/Documents/Codex/2026-12-16/i-want-you-to-install-this/outputs/TakeCut/assets";
+  var OUT_DIR = new File($.fileName).parent.parent.fsName + "/assets";
   var OUT_FILE = OUT_DIR + "/TakeCutCaption.mogrt";
-  var LOG_FILE = "/Users/vivekvemula/Documents/Codex/2026-12-16/i-want-you-to-install-this/work/mogrt-build.log";
+  var LOG_FILE = OUT_DIR + "/mogrt-build.log";
 
   function writeLog(lines) {
     var f = new File(LOG_FILE);
