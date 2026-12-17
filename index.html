@@ -1,12 +1,12 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; img-src data:; media-src file: blob:; font-src 'self'; script-src 'self'">
-<title>TakeCut v6.3.0</title><link rel="stylesheet" href="panel.css?v=6.3.0"></head>
+<title>TakeCut v6.4.0</title><link rel="stylesheet" href="panel.css?v=6.4.0"></head>
 <body>
 <header>
   <button id="back" hidden>‹ Back</button>
   <div class="brand-stack">
-    <h1>TakeCut <span id="versionTag" class="ver-pill">v6.3.0</span></h1>
+    <h1>TakeCut <span id="versionTag" class="ver-pill">v6.4.0</span></h1>
     <div id="mogrtStatusBadge" class="hdr-badge" role="status">Checking MOGRT…</div>
   </div>
   <div class="header-actions">
@@ -359,6 +359,69 @@
         <div id="styleControls"></div>
       </div>
 
+      <details id="referencePanel" class="reference-panel">
+        <summary>Match a reference caption style</summary>
+        <p>Choose a local video, a short range with several caption changes, and a region tight around the subtitles. Keep logos, signs and faces outside it. Results are estimates; save only styles you have the right to reuse.</p>
+        <div class="reference-actions">
+          <button id="referenceChoose" type="button">Choose local video…</button>
+          <button id="referenceClear" type="button" disabled>Clear reference</button>
+          <button id="referenceCancel" type="button" hidden>Cancel</button>
+        </div>
+        <p id="referenceStatus" role="status" aria-live="polite">No reference selected. Nothing is uploaded.</p>
+        <div id="referenceScope" hidden>
+          <fieldset class="reference-grid">
+            <legend>Source range (seconds)</legend>
+            <label>Start<input id="referenceStart" type="number" min="0" step=".001" required></label>
+            <label>End<input id="referenceEnd" type="number" min="0" step=".001" required></label>
+          </fieldset>
+          <fieldset class="reference-grid">
+            <legend>Caption region (% of whole frame)</legend>
+            <label>Left<input id="referenceLeft" type="number" min="0" max="95" step=".1" value="5" required></label>
+            <label>Top<input id="referenceTop" type="number" min="0" max="95" step=".1" value="50" required></label>
+            <label>Width<input id="referenceWidth" type="number" min="5" max="100" step=".1" value="90" required></label>
+            <label>Height<input id="referenceHeight" type="number" min="5" max="100" step=".1" value="45" required></label>
+          </fieldset>
+          <div class="reference-actions">
+            <button id="referenceAnalyze" type="button">Analyze selected range</button>
+          </div>
+        </div>
+        <div id="referenceResult" hidden>
+          <p id="referenceSummary"></p>
+          <div class="reference-grid">
+            <label>Reference frame<select id="referenceFrame"></select></label>
+            <label id="referencePreviewLabel">Test dialogue progress
+              <input id="referencePreviewTime" type="range" min="0" max="2000" step="10" value="1000">
+            </label>
+          </div>
+          <div class="reference-comparison">
+            <figure><figcaption id="referenceInputCaption">Reference sample</figcaption><canvas id="referenceInputCanvas" aria-label="Selected reference frame sample"></canvas></figure>
+            <figure id="referenceOutputFigure"><figcaption>Rebuilt on different dialogue</figcaption><canvas id="referenceOutputCanvas" aria-label="TakeCut style on neutral test dialogue"></canvas></figure>
+          </div>
+          <div id="referenceFontReview" hidden>
+            <label>Exact caption line on this frame (optional, kept only while reviewing)
+              <input type="text" id="referenceSampleText" maxlength="100" dir="auto" placeholder="Leave blank if you aren’t sure">
+            </label>
+            <button id="referenceMatchFont" type="button">Compare installed fonts</button>
+          </div>
+          <div id="referenceDraft" hidden>
+            <p id="referenceEstimates"></p>
+            <p id="referenceFontMatches"></p>
+            <ul id="referenceUnresolved"></ul>
+            <details>
+              <summary>Refine the draft</summary>
+              <div id="referenceFields" class="reference-grid"></div>
+              <button id="referenceReset" type="button">Reset to estimated values</button>
+            </details>
+            <label>Preset name<input type="text" id="referenceName" maxlength="48"></label>
+            <div class="reference-actions">
+              <button id="referenceSave" type="button">Save to My Presets</button>
+              <button id="referenceApply" type="button">Apply to Studio preview</button>
+            </div>
+            <p>Saving keeps editable style settings only, not the video, clip path, images, timings, or sample text. Applying is a style-only change you can undo. Check output compatibility before publishing.</p>
+          </div>
+        </div>
+      </details>
+
       <details id="faceReviewPanel" hidden>
         <summary>Review face-safe caption positions</summary>
         <p id="faceAvailable"></p>
@@ -507,4 +570,4 @@
 <div id="ranges"></div>
 <button class="primary" id="create">Save and import a new sequence</button>
 </section>
-</details><script src="panel.js?v=6.3.0"></script></body></html>
+</details><script src="panel.js?v=6.4.0"></script></body></html>

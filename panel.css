@@ -270,3 +270,17 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .tc-cp-apply{background:var(--accent)!important;border-color:var(--accent)!important;color:#fff!important;font-weight:600}
 .tx-word-color-label{display:inline-flex!important;align-items:center;gap:5px}
 .tx-word-color-slot{display:inline-flex;align-items:center}
+
+/* Local reference style review */
+.reference-panel { margin-top: 12px; }
+.reference-panel button, .reference-panel input, .reference-panel select { max-width: 100%; min-width: 0; }
+.reference-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.reference-grid, .reference-comparison { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px 10px; min-width: 0; }
+.reference-panel .reference-grid label, .reference-panel #referenceScope > label, .reference-panel #referenceDraft > label { display: flex; flex-direction: column; align-items: stretch; gap: 3px; min-width: 0; }
+.reference-panel p, .reference-panel li, .reference-panel figcaption { overflow-wrap: anywhere; }
+.reference-panel fieldset { margin: 8px 0; padding: 6px 8px 8px; border: 1px solid #42444d; border-radius: 6px; }
+.reference-panel legend { font-size: 11px; color: #bfc0c9; }
+.reference-comparison figure { margin: 0; min-width: 0; }
+.reference-comparison canvas { display: block; width: 100%; height: auto; max-height: 240px; object-fit: contain; background: #1f2028; border: 1px solid #42444d; }
+.reference-comparison figcaption { font-size: 11px; min-height: 2.7em; }
+.reference-panel #referencePreviewTime { margin-inline: 0; }

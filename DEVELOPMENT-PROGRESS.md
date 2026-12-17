@@ -49,10 +49,16 @@ On a CC-BY-4.0 [Google FLEURS](https://huggingface.co/datasets/google/fleurs) Te
 - The mixed-language two-speaker fixture preserved timing, labels, graphics, manual breaks and separate audio after reopening. **378 passed, zero failed, one optional external YuNet fixture skipped.** See [candidate evidence and open host checks](docs/qa/phase-8.md#630-review-candidate) and [control matrix](docs/qa/phase-8.csv). The unchanged installed 6.2.1 panel is not evidence for this candidate. No live Adobe or production certification.
 - Authorization was extended to checked phase-specific GitHub publication through Phase 10, not replacing the installed panel, merging main or changing security settings.
 
+## Phase 9 • 6.4.0 reference-style review candidate
+
+- Added a bounded local reference video picker, range and caption-region review, side-by-side sampled frames and live neutral dialogue, uncertain-attribute reporting, local font shape comparison from the exact representative frame, and reusable allowlisted presets. Reference bytes and sample text are not retained in saved styles, and the existing preset manager handles reuse, duplication and renaming.
+- Verified on generated TakeCut vertical and independent Freetype landscape fixtures, a no-caption/logo clip, and a different-dialogue render after round trip. See the [measurements, remaining checks](docs/qa/phase-9.md), and [control matrix](docs/qa/phase-9.csv). Native Adobe and an unrelated user-supplied clip remain untested; no exact-match or broad detection claim.
+- Final Linux regression gate: 406 passed, zero failed, one optional external fixture skipped. Mac archive build and archive integrity verified on Linux, not installed. The reference module mount remains compatible with the existing caption, project switch and drag/undo controls.
+
 ## Next executable task
 
-Phase 9: infer an editable caption preset from an explicitly chosen local reference, with confidence, unmatched attributes and side-by-side preview. Carry unresolved Adobe checks forward separately. Preserve ordinary native output and keep the distinct V2 template disabled until tested on an authorized scratch host.
+Phase 10: reviewed text and audio cuts with a single deterministic edit map and a safe output path. Keep unresolved Adobe checks separate.
 
 ## Phase queue
 
-7.2 stabilization and 8 multilingual review candidates → 9 reference video to preset → 10 safe text edits → 11 motion, beats and multicam → 12 contextual graphics → 13 B-roll → 14 repurposing → 15 audio, delivery and integrated Auto Edit. Phase 9 onward outstanding at this checkpoint.
+7.2 stabilization and 8 multilingual review candidates → 9 reference video to preset → 10 safe text edits → 11 motion, beats and multicam → 12 contextual graphics → 13 B-roll → 14 repurposing → 15 audio, delivery and integrated Auto Edit.

@@ -4,6 +4,12 @@ TakeCut is a CEP panel for editing captions and rough cuts on Apple silicon Macs
 
 [Preview the presets](https://github.com/vivek-vemula/takecut/blob/main/docs/qa/qa_29_presets_render_sheet.png) · [See the editable graphics](https://github.com/vivek-vemula/takecut/blob/main/docs/qa/qa_all_24_mogrts_render_sheet.png) · [Read the 6.2.1 QA report](https://github.com/vivek-vemula/takecut/blob/main/docs/qa/TakeCut-QA-Report.md)
 
+## Phase 9 • 6.4.0 review build
+
+In the Styled workspace, open **Match a reference caption style**. Choose your own local MOV or MP4, select a range up to 12 seconds and narrow the region around captions. Compare sampled frames against a draft rendered on different dialogue. Add exact sample text only if you want a local shape-based font comparison; no OCR is bundled. Refine or reset the draft, apply it for preview, or save it to My Presets to rename, duplicate and reuse.
+
+This is a starting point, not an exact match or a recreation of the reference's animation. Weak estimates stay unresolved. Saved presets contain editable style values, not images, video, font files, sample words or original timings. No uploads or paid services. See [Phase 9 evidence and open checks](docs/qa/phase-9.md).
+
 ## Phase 8 • 6.3.0 review build
 
 Use a duplicate sequence for review. The existing native MOGRTs and default Whisper route remain unchanged. The automated checks use local media and simulated Adobe calls, not a certification of the installed panel.
