@@ -1,12 +1,12 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; img-src data:; media-src file: blob:; font-src 'self'; script-src 'self'">
-<title>TakeCut v6.2.1</title><link rel="stylesheet" href="panel.css?v=6.2.1"></head>
+<title>TakeCut v6.2.2</title><link rel="stylesheet" href="panel.css?v=6.2.2"></head>
 <body>
 <header>
   <button id="back" hidden>‹ Back</button>
   <div class="brand-stack">
-    <h1>TakeCut <span id="versionTag" class="ver-pill">v6.2.1</span></h1>
+    <h1>TakeCut <span id="versionTag" class="ver-pill">v6.2.2</span></h1>
     <div id="mogrtStatusBadge" class="hdr-badge" role="status">Checking MOGRT…</div>
   </div>
   <div class="header-actions">
@@ -22,6 +22,21 @@
   <label><input type="radio" name="scope" checked>Full sequence</label>
   <label><input type="radio" name="scope" id="range">In/Out points</label>
   <h2>Audio language</h2><select id="language"></select>
+  <h2><label for="asrEngine">Transcription engine</label></h2>
+  <select id="asrEngine">
+    <option value="whisper">Whisper (default, local)</option>
+    <option value="indic-te">IndicConformer Telugu (experimental, local)</option>
+  </select>
+  <fieldset id="indicSetup" hidden>
+    <legend>Experimental Telugu runtime</legend>
+    <p>Choose Telugu above and leave translation off. Review word timings before publishing. This mode is for Telugu speech; it may miss or transliterate English in mixed speech. It does not use guidance prompts or the non-speech filter.</p>
+    <p>Use a trusted local folder with a copied Python executable (not a link), Sherpa-ONNX 2.0.4, and the exact validated model and tokens files. TakeCut does not install or download them.</p>
+    <button id="indicRoot" type="button">Choose trusted folder…</button>
+    <button id="indicPython" type="button">Choose Python executable…</button>
+    <button id="indicModel" type="button">Choose ONNX model…</button>
+    <button id="indicTokens" type="button">Choose tokens file…</button>
+    <label>I trust these files and allow this Python to process my sequence audio for the next transcription only.<input id="indicConsent" type="checkbox"></label>
+  </fieldset>
   <div class="row"><h2>Guidance prompt</h2><button id="saveHint">+ Save</button></div>
   <div id="hints" class="chips"></div>
   <textarea id="prompt" rows="2" placeholder="Optional names, terms or spellings"></textarea>
@@ -339,4 +354,4 @@
 <div id="ranges"></div>
 <button class="primary" id="create">Save and import a new sequence</button>
 </section>
-</details><script src="panel.js?v=6.2.1"></script></body></html>
+</details><script src="panel.js?v=6.2.2"></script></body></html>

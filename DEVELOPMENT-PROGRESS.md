@@ -1,0 +1,43 @@
+# TakeCut development progress
+
+## Phase 7.2: 6.2.2 test candidate (native host gates open)
+
+- Baseline: main at `372b8c72787ca135a4c4131c4bea3cda5568ac2a`, CEP 6.2.1, clean fresh checkout from the owner's GitHub on December 17, 2026. Existing working installation not touched. The owner later authorized committing and pushing checked source only; no merge, release, installation, or security changes authorized. Local feature branch: `takecut/phase-7.2-stabilization`.
+- Host of this work block: Linux x86-64, Node 24.24.0, Python 3.12.16, FFmpeg/FFprobe 7.1.6. The bundled Whisper executable is Mach-O arm64; Linux cannot validate it or the Premiere panel live.
+- Baseline suite: 29 of 30 passed. The SRT probe test failed because it hardcoded a Mac-specific binary path. The test now uses FFprobe on PATH or `TAKECUT_TEST_FFPROBE`; shipped runtime paths are unchanged.
+- Implemented destination validation on choose and publish. Cancellation keeps the previous folder; an invalid custom folder fails instead of being silently recreated. The built-in project destination may still be created. Unicode SRT export verified with real file readback.
+- Silence preflight now inspects the WAV sample chunk. Nonzero metadata alone cannot trigger Whisper; a nonzero sample at the start is no longer skipped. Bundled model, decoder options, text, and timing behavior otherwise unchanged.
+- Added local Phase 7.2 speech comparison script and tests for native-script distance and repetitions, including genuine repetitions in the reference. This is measurement tooling, **not** a Telugu decoder accuracy fix.
+- Corrected group ID collisions and legacy page splits, and preserved same-count edits and manual caption boundaries with a downstream timing check.
+- Fixed lost per-word typography on project/autosave reopen and protected user export selection across session switches. Timeline-only MOGRT placement no longer demands a filesystem destination.
+- Fixed signed, decimal and ranged numeric text in punctuation-off rendering, including Unicode decimal digits. Verified formatter inputs used by 29 simulated canvas paths and 24 MOGRT payloads, not live graphics.
+- Nested MOGRT placement now requires verified host audio locks before overwrite, does not remove host audio, and attempts restoration on all exits. Simulated Premiere rejection cases, including lock refusal and host focus changes, are tested. Host refusal to restore a lock is explicitly reported; a staged subsequence or new empty video track can remain on failure and is not silently deleted.
+- The actual Whisper LFS model was materialized and matches the installer hash; both MOGRT archives and the Mac package passed ZIP integrity checks in Linux. The materialized model is not a source modification; explicitly exclude it from any source-only patch.
+- Same-count spelling changes from Premiere Properties preserve per-word styling and manual emphasis without modifying adjacent groups (generated MOGRT metadata plus simulated readback).
+- Latest integrated snapshot: 70/70 local tests pass. See [Phase 7.2 QA](docs/qa/phase-7.2.md) and [control evidence CSV](docs/qa/phase-7.2.csv).
+
+## Speech checkpoint
+
+On a CC-BY-4.0 [Google FLEURS](https://huggingface.co/datasets/google/fleurs) Telugu dev utterance (3.84 seconds, 7 reference words), upstream Whisper.cpp 1.8.2 on Linux with TakeCut's verified small q5_1 weights and equivalent flags yielded five Devanagari words: 100% WER and 90.7% CER with forced Telugu and VAD off. This reproduces a wrong-script failure in a Linux reference build, not in the bundled macOS binary. The bundled model and settings remain unchanged. Generated PCM silence was correctly skipped. Do not label native Telugu fixed.
+
+## Second work block (December 17)
+
+- Recovered cached preview audio using a fresh timeline range check, positive decoded media duration, project/sequence identity before host export, and cancel cleanup. Verified with real synthetic WAVs and a mocked host.
+- Hardened transparent MOV caption revision: probe original codec, stage files before publishing, reject collisions and clean private outputs on errors or pre-dispatch cancellation. After an ambiguous Premiere relink, retain both complete versions, not an unsafe deletion. Real FFmpeg QTRLE and ProRes 4444 round trips checked original bytes, codecs, alpha and frame count.
+- Added real FFmpeg encoder tests for 30000/1001, RGBA, Unicode paths, output collisions and cancellation. Added actual Studio control-path simulations for single-step drag undo/redo and zero opacity. If active follow-pill fill and glyph match exactly, the renderer now picks contrasting black or white without altering other words.
+- Second-block release checkpoint: 104/104 tests from the isolated staged source. The earlier 70-test checkpoint is published at `7404662` on the feature branch. Mac has Premiere 2027 and TakeCut 6.2.1 installed, but a separately testable scratch extension surface was not established; the new build has not been installed there.
+- Follow-up Whisper comparison on the same FLEURS utterance (v1.9.6 on Linux): forced Telugu small VAD on/off and medium VAD off all had 100% WER with Devanagari output. Peak RSS was about 596,000 KiB small vs 1,308,000 KiB medium (recorded more precisely in the speech report). Medium is not a justified replacement. An IndicConformer Telugu INT8 test produced native Telugu at 1/7 and 2/13 WER on two plain FLEURS utterances; mixed-language performance was materially worse. [Comparison](docs/qa/phase-7.2-local-asr.md). Optional integration subsequently passed Linux pipeline, UI simulation and automated tests; follow the section below.
+
+## Third work block (December 17)
+
+- Added one-run opt-in local IndicConformer for native Telugu in the 6.2.2 test candidate. Requires a user-selected trusted local runtime and exact pinned weights/tokenizer. No additional executable/model is bundled, no uploads, no implicit fallback, and Whisper defaults are unchanged.
+- Actual local Linux pipeline: 7 Telugu words, WER 1/7, CER 1/43 on the same 3.84-second FLEURS utterance; no overlap or out-of-range intervals. Approximate start/end were 0.640/3.080 s, not verified against hand-timed speech. Generated 3-second silence skipped the decoder. Two plain Telugu tests used the alternate successfully, but Telugu/English mixing remains weak. See [setup and limitations](docs/qa/phase-7.2-indic-setup.md).
+- 122 automated tests pass at this snapshot and package builds on Linux. 6.2.2 is a test candidate, not a production release. Actual Premiere folder dialog, live Properties edits, Mac runtime timing, long and mixed-language speech, and AE-closed playback remain unverified. These live-only checks are carried forward rather than treated as passes.
+
+## Next executable task
+
+Carry forward the remaining live Phase 7.2 checkpoints in the QA matrix. Do not replace the installed panel or change security settings without separate authorization. Phase 8 next: implement reversible native/Roman display transforms with stable timing, explicit diff and protected manual edits; add deterministic tests on mixed Telugu, Hindi and Tamil text before wiring panel controls. Preserve the source transcript and default behavior.
+
+## Phase queue
+
+7.2 stabilization and regression gate → 8 multilingual captions, emphasis, speakers and brand kits → 9 reference video to preset → 10 safe text edits → 11 motion, beats and multicam → 12 contextual graphics → 13 B-roll → 14 repurposing → 15 audio, delivery and integrated Auto Edit. Phases 8–15 remain outstanding at this checkpoint. Keep results and known limits in the repo; do not mark historical or simulated host checks as fresh live passes.
