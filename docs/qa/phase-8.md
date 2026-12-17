@@ -35,3 +35,9 @@ Second isolated checkpoint: 185/185 automated tests passed; macOS ZIP built and 
 - TakeCut now mounts review-only brand kit import/export. Approved style apply preserves caption words, grouping and cut alignment. Missing fonts and asset references are reported; fonts/logos are not installed or fetched.
 - A cue is bound to the exact approved word text/interval. Audio previews are synthesized locally and approved cues export to a distinct non-overwriting WAV. Actual file write, leading silence, duration, cancellation and source audio refusal are covered. No native Premiere audio track was changed.
 - Speaker JSON intake accepts bounded explicit clip-relative records, preserves cross-speaker overlap and begins pending with unknown confidence. An equal clip duration is not proof of audio identity.
+
+## Roman MOV editor and local face adapter
+
+- The standalone MOV editor shows original words beside approved display text, previews the projection and stages approvals/reverts until Apply. Reverting the last approval stays in the same Roman MOV mode and keeps the original file and timings. Host interaction was simulated, not checked in Premiere.
+- Face analysis is opt-in for a specifically approved local clip/range and trusted runtime; there is no identity recognition, no automatic media lookup, and no returned imagery. Local fixture proof ran on Linux; do not promise detection or placement on missed tiny or rotated faces.
+- Isolated suite: 267 pass, zero fail, one optional real fixture test skipped by the normal suite. The optional fixture was run separately in a verified local environment. Package ZIP integrity passed on Linux.
