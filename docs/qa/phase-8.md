@@ -21,3 +21,9 @@ Second isolated checkpoint: 185/185 automated tests passed; macOS ZIP built and 
 
 - 210/210 automated tests passed from the isolated Stage 8 snapshot. Client vocabulary and rejections persist across project save/reopen, approval checks current selection and provenance, and one approved batch is undoable. No effect is applied without an explicit action.
 - The brand kit/SFX panes are tested components, not mounted in Studio in this checkpoint. The same-slot MOGRT timing prototype neutralizes animation on unsafe readback and does not activate any shipped template.
+
+## Styled Roman MOV checkpoint
+
+- Only explicit Roman Rendered MOV uses the approved spelling layer. Native transcript JSON and primary SRT remain canonical; the separate display SRT matches the MOV projection. Stale approvals and native-to-Roman in-place switches fail instead of silently producing a native or unrelated result. Real sidecar write/read and codec regression tests pass; Roman render/host calls were simulated.
+- The speaker panel is independently tested but not mounted in this snapshot. [Face-box trial](phase8-face-detection.md) and [diarization trial](phase8-speaker-diarization.md) used only generated or cleared material locally. They do not include live Premiere, user media or a redistribution commitment.
+- All 242 tests passed in the isolated snapshot; the Mac package passed integrity checks on Linux. Native picker adapter refuses overwrites and linked-media or symlink paths. Studio brand-kit and SFX mounting remains separate from this checkpoint.

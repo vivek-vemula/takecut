@@ -75,6 +75,10 @@
       <label>Render clips in parallel<input type="checkbox" id="parallel" disabled></label>
       <label id="updateInPlaceWrap" hidden>Replace existing timeline clips in place<input type="checkbox" id="updateInPlace"></label>
       <label>Render mode<select id="renderMode"><option value="qtrle">QuickTime RLE (Default · ARGB)</option><option value="qtrle-raw">QuickTime RLE (Fast raw pipe)</option><option value="prores">ProRes 4444 (Alpha)</option></select></label>
+      <div id="displayMovExport" hidden>
+        <label>Use approved Roman spellings in this MOV<input type="checkbox" id="displayRomanMov" aria-describedby="displayMovHelp"></label>
+        <p id="displayMovHelp">The transcript and preview stay in the original script. To change the script of placed captions, generate new clips rather than replacing them in place.</p>
+      </div>
     </div>
   </div>
   <div id="columns">
@@ -161,7 +165,7 @@
 
         <details id="displayReview" hidden>
           <summary>Review Roman spellings</summary>
-          <p>Compare the original transcript with suggested Latin-script spellings. This is not translation. Only approved spellings can be used in a Roman SRT file; styled captions, subtitles added to Premiere and the transcript stay original.</p>
+          <p>Compare the original transcript with suggested Latin-script spellings. This is not translation. Use approved spellings in a Roman SRT file or Rendered MOV when you turn on that output option. The transcript, Editable MOGRT captions and subtitles added directly to Premiere stay original.</p>
           <label>Script to review
             <select id="displayLanguage">
               <option value="auto">Detect Telugu, Hindi and Tamil</option>
