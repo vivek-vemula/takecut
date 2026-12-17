@@ -4,6 +4,14 @@ TakeCut is a CEP panel for editing captions and rough cuts on Apple silicon Macs
 
 [Preview the presets](https://github.com/vivek-vemula/takecut/blob/main/docs/qa/qa_29_presets_render_sheet.png) · [See the editable graphics](https://github.com/vivek-vemula/takecut/blob/main/docs/qa/qa_all_24_mogrts_render_sheet.png) · [Read the 6.2.1 QA report](https://github.com/vivek-vemula/takecut/blob/main/docs/qa/TakeCut-QA-Report.md)
 
+## Phase 10 • 6.5.0 Smart Cuts review build
+
+In the setup screen, expand **Smart Cuts · edit video with text**. Select a separate local video or a supported saved Premiere sequence. Optionally load a source-timed SRT or transcribe locally. Adjust the quiet threshold, minimum pause, breathing room and handles, then analyze. No cut is approved by default.
+
+Audition suggestions, compare repeated takes, or select transcript rows to propose a deletion, restore cuts, protect a range or move it before another original time. Undo and redo change the review, not your Premiere sequence. Save a review only to reopen against the same analysis. Optional picture-only fades do not change the audio timing.
+
+Create a new sequence or save XML without importing. The export folder contains the sequence XML, the frame map and, when captions are available, a remapped SRT to place at the resulting sequence start. Use a scratch project. Complex or unverifiable timelines are blocked rather than flattened or changed. Native Premiere import and playback are not certified by the Linux tests. See [Phase 10 evidence and live checks](docs/qa/phase-10.md).
+
 ## Phase 9 • 6.4.0 review build
 
 In the Styled workspace, open **Match a reference caption style**. Choose your own local MOV or MP4, select a range up to 12 seconds and narrow the region around captions. Compare sampled frames against a draft rendered on different dialogue. Add exact sample text only if you want a local shape-based font comparison; no OCR is bundled. Refine or reset the draft, apply it for preview, or save it to My Presets to rename, duplicate and reuse.
@@ -53,7 +61,7 @@ The installer checks the full Whisper model and both motion graphics templates. 
    - **Text-only** creates subtitles. Select **Export SRT only** for a standalone file.
 4. Generate the captions and review timing on the timeline. Save a `.takecut.json` project to resume editing later.
 
-For a separate source video, expand the rough cut controls, analyze the clip, and review the proposed removals before importing the edit.
+For video editing rather than caption correction, use Smart Cuts separately. Caption edits in the Styled workspace do not cut picture or sound.
 
 Whisper remains the default. An [experimental local Telugu option](https://github.com/vivek-vemula/takecut/blob/takecut/phase-7.2-stabilization/docs/qa/phase-7.2-indic-setup.md) can be tested with an explicitly approved, separately prepared local runtime. It is not bundled, and mixed-language accuracy and Premiere timing are not yet verified.
 

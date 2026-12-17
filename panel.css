@@ -195,8 +195,26 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 #clear{width:auto;flex-shrink:0}
 #tuning{padding:0 3px 8px 18px}
 #tuning label{flex-wrap:wrap;gap:4px;font-size:12px;color:#c9cad2}
-#ranges{max-height:240px;overflow:auto;margin-bottom:12px}
-#ranges label{border-bottom:1px solid #393b41;font-size:12px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#smartCuts h3{font-size:12.5px;margin:12px 0 5px}
+#smartCuts fieldset{display:grid;gap:4px}
+#smartCuts button{white-space:normal;overflow-wrap:anywhere}
+#smartCuts #status{color:#e0c9ff}
+#smartCuts #cutWarnings{color:#ffd09a}
+#smartCuts p:empty{display:none}
+#smartCuts .cut-slider{flex-wrap:wrap}
+#tuning output,#smartCuts .cut-slider output{white-space:nowrap}
+#smartCuts .cut-actions{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+#smartCuts .cut-actions>button{flex:1 1 120px;width:auto}
+#smartCuts .cut-times>label{flex:1 1 90px;flex-wrap:wrap;gap:4px}
+#smartCuts .cut-times>label>input{width:100%}
+#ranges,#cutTranscript,#cutProtectList,#cutManualChanges{overflow:auto;max-height:420px;overflow-wrap:anywhere}
+#cutProtectList{max-height:180px}
+#ranges article,#cutTranscript article,#cutManualChanges article{border:1px solid var(--border);border-radius:7px;padding:7px;margin:5px 0;overflow-wrap:anywhere;background:var(--card)}
+#ranges article[data-decision=accepted]{border-color:#54c38d}
+#ranges article[data-decision=rejected]{border-style:dashed}
+#smartCuts button[aria-pressed=true]{border-color:var(--accent-soft);background:#512b74}
+#smartCuts video,#smartCuts audio{display:block;width:100%;max-height:220px}
+#cutXmlOnly,#cutCancel,#cutAuditionStop{margin-top:6px}
 
 .preset-cats{gap:4px;margin:4px 0 6px}
 .preset-cats button{font-size:11px!important;padding:3px 8px!important}

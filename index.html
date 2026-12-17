@@ -1,12 +1,12 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; img-src data:; media-src file: blob:; font-src 'self'; script-src 'self'">
-<title>TakeCut v6.4.0</title><link rel="stylesheet" href="panel.css?v=6.4.0"></head>
+<title>TakeCut v6.5.0</title><link rel="stylesheet" href="panel.css?v=6.5.0"></head>
 <body>
 <header>
   <button id="back" hidden>‹ Back</button>
   <div class="brand-stack">
-    <h1>TakeCut <span id="versionTag" class="ver-pill">v6.4.0</span></h1>
+    <h1>TakeCut <span id="versionTag" class="ver-pill">v6.5.0</span></h1>
     <div id="mogrtStatusBadge" class="hdr-badge" role="status">Checking MOGRT…</div>
   </div>
   <div class="header-actions">
@@ -541,33 +541,88 @@
 </div>
 </section>
 
-<details><summary>Rough cut a separate video</summary>
+<details id="smartCuts"><summary>Smart Cuts · edit video with text</summary>
 <form id="settings">
 <fieldset><legend>Source</legend>
-<button type="button" id="choose">Choose a video...</button>
+<label><input type="radio" name="cutSource" id="cutFile" checked>Separate video</label>
+<label><input type="radio" name="cutSource" id="cutActive">Active Premiere sequence</label>
+<button type="button" id="choose">Choose a video…</button>
+<p id="cutScopeNotice" hidden>Use a saved scratch sequence with simple linked picture and sound. This workflow reads the full sequence. Nests, multicam, speed changes, transitions, effects, native titles/subtitles and locked or muted tracks may block analysis. The original stays untouched.</p>
 <label><input type="checkbox" id="transcribe">Generate captions on this Mac</label>
 <div class="row"><button type="button" id="srt">Add source captions (.srt)</button><button type="button" id="clear" hidden>Remove</button></div>
 </fieldset>
 <fieldset><legend>Rough cut</legend>
-<label><input type="checkbox" id="silence" checked>Cut silences</label>
+<label><input type="checkbox" id="silence" checked>Suggest silence cuts</label>
 <div id="tuning">
 <label>Threshold <output id="db"></output><input type="range" id="threshold" min="-65" max="-15" value="-38"></label>
 <label>Minimum pause <output id="ms"></output><input type="range" id="minimum" min="100" max="2000" step="50" value="500"></label>
-<label>Edge padding <output id="pad"></output><input type="range" id="padding" min="0" max="400" step="10" value="80"></label>
+<label>Breathing room by silence <output id="pad"></output><input type="range" id="padding" min="0" max="400" step="10" value="80"></label>
 </div>
+<label class="cut-slider">Extra handles <output id="cutHandleReadout"></output><input type="range" id="handles" min="0" max="200" step="10" value="0"></label>
+<p>Keep room beside dialogue. Short word cuts may be skipped.</p>
+<label class="cut-slider">Fade through black at cut joins <output id="cutTransitionReadout"></output><input type="range" id="transitionFrames" min="0" max="6" step="1" value="0"></label>
+<p>Optional picture-only fade. It does not change the cut length or audio.</p>
 <label><input type="checkbox" id="zoom">Zoom every other shot to 110%</label>
 </fieldset>
 <fieldset id="words" disabled><legend>Transcript</legend>
 <label><input type="checkbox" id="fillers">Flag standalone fillers</label>
+<label><input type="checkbox" id="stutters">Flag interrupted words</label>
+<label><input type="checkbox" id="falseStarts">Flag false starts</label>
 <label><input type="checkbox" id="retakes">Flag repeated takes</label>
 <label><input type="checkbox" id="chapters">Add chapter markers every minute</label>
 </fieldset>
-<button class="primary" id="analyze" disabled>Analyze video</button>
+<button class="primary" id="analyze" disabled>Analyze source</button>
 </form>
+<button id="cutCancel" type="button" hidden>Cancel analysis</button>
 <p id="status" role="status">Choose a video to start. Your original stays intact.</p>
-<section id="review" hidden>
-<h2 id="summary"></h2><p>Checked ranges will be cut. Times refer to the source.</p>
+<section id="review" aria-label="Smart Cuts review" hidden>
+<h2 id="summary" aria-live="polite"></h2>
+<p id="cutReviewSummary"></p>
+<p id="cutWarnings"></p>
+<details id="cutAutoProtections" hidden><summary>Automatically protected ranges</summary><ul id="cutProtectList"></ul></details>
+<div class="cut-actions">
+  <button id="cutUndo" type="button">Undo decision</button>
+  <button id="cutRedo" type="button">Redo decision</button>
+  <button id="cutReviewSave" type="button">Save review…</button>
+  <button id="cutReviewOpen" type="button">Open review…</button>
+</div>
+<p id="cutReviewOpenNotice" hidden></p>
+<div class="cut-actions" id="cutReviewRestorePrompt" hidden>
+  <button id="cutLoadConfirm" type="button">Load decisions into preview</button>
+  <button id="cutLoadCancel" type="button">Discard loaded decisions</button>
+</div>
+<div id="cutAudition" hidden>
+  <p id="cutAuditionLabel"></p>
+  <video id="cutVideo" controls preload="metadata" hidden></video>
+  <audio id="cutAudio" controls preload="metadata" hidden></audio>
+  <button id="cutAuditionStop" type="button">Close source preview</button>
+</div>
+<h3>Suggested and manual cuts</h3>
+<p>Nothing is accepted automatically. Audition and compare each suggestion before choosing whether to cut it or keep it.</p>
 <div id="ranges"></div>
-<button class="primary" id="create">Save and import a new sequence</button>
+<button id="cutMore" type="button" hidden>Show more suggestions</button>
+<details id="cutTranscriptEditor"><summary>Propose edits from transcript or source times</summary>
+  <div id="cutTranscript"></div>
+  <div class="cut-actions" id="cutCuePages" hidden>
+    <button id="cutCueBack" type="button">Previous lines</button><button id="cutCueNext" type="button">Next lines</button>
+  </div>
+  <p id="cutSelectionLabel">Select points from transcript rows, or enter source seconds below.</p>
+  <div class="cut-actions cut-times">
+    <label>Start (s)<input id="cutStart" type="number" min="0" step="any"></label>
+    <label>End (s)<input id="cutEnd" type="number" min="0" step="any"></label>
+    <label>Move before (s)<input id="cutBefore" type="number" min="0" step="any"></label>
+  </div>
+  <p>Move before an original source time. Restore puts back entire accepted cuts that overlap your selection.</p>
+  <div class="cut-actions">
+    <button id="cutPropose" type="button">Propose deletion</button>
+    <button id="cutRestore" type="button">Restore overlapping cuts</button>
+    <button id="cutProtect" type="button">Protect this range</button>
+    <button id="cutMove" type="button">Move selected range</button>
+  </div>
+  <div id="cutManualChanges"></div>
+</details>
+<p>Export creates an editable XML sequence and sidecars, not a flattened video or a full clone of Premiere settings. The original is not rewritten.</p>
+<button class="primary" id="create" type="button">Save and import a new sequence</button>
+<button id="cutXmlOnly" type="button">Save XML without importing</button>
 </section>
-</details><script src="panel.js?v=6.4.0"></script></body></html>
+</details><script src="panel.js?v=6.5.0"></script></body></html>

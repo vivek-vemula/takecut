@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<ExtensionManifest Version="7.0" ExtensionBundleId="local.vivek.takecut" ExtensionBundleVersion="6.4.0">
- <ExtensionList><Extension Id="local.vivek.takecut.panel" Version="6.4.0"/></ExtensionList>
+<ExtensionManifest Version="7.0" ExtensionBundleId="local.vivek.takecut" ExtensionBundleVersion="6.5.0">
+ <ExtensionList><Extension Id="local.vivek.takecut.panel" Version="6.5.0"/></ExtensionList>
  <ExecutionEnvironment>
   <HostList><Host Name="PPRO" Version="[22.0,99.9]"/></HostList>
   <LocaleList><Locale Code="All"/></LocaleList>

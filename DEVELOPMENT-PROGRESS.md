@@ -55,9 +55,15 @@ On a CC-BY-4.0 [Google FLEURS](https://huggingface.co/datasets/google/fleurs) Te
 - Verified on generated TakeCut vertical and independent Freetype landscape fixtures, a no-caption/logo clip, and a different-dialogue render after round trip. See the [measurements, remaining checks](docs/qa/phase-9.md), and [control matrix](docs/qa/phase-9.csv). Native Adobe and an unrelated user-supplied clip remain untested; no exact-match or broad detection claim.
 - Final Linux regression gate: 406 passed, zero failed, one optional external fixture skipped. Mac archive build and archive integrity verified on Linux, not installed. The reference module mount remains compatible with the existing caption, project switch and drag/undo controls.
 
+## Phase 10 • 6.5.0 Smart Cuts review candidate
+
+- Verified Phase 9 publication at `8d3ded514f9beb362fa1f269ddfce9f6f093bab3`. Phase 10 continues from exactly that source. Main unchanged.
+- Reviewed-only editing uses one frame map across linked media and timed text, with source checks before analysis and publication, optional native import into a new sequence, and XML/SRT/edit-map recovery files. Native Premiere and AE remain untested at this checkpoint.
+- Integrated Linux gate: 456 passed, zero failed, one optional external YuNet fixture skipped. Verified exact frame and audio readback with generated mono/stereo fixtures and checked the 6.5.0 Mac package against the tested runtime. No installation or native Adobe certification. See the [Phase 10 QA report](docs/qa/phase-10.md) and [control matrix](docs/qa/phase-10.csv).
+
 ## Next executable task
 
-Phase 10: reviewed text and audio cuts with a single deterministic edit map and a safe output path. Keep unresolved Adobe checks separate.
+Hold for the owner’s Phase 10 review. When asked to continue, address reported regressions first, then start Phase 11. Keep native Adobe checks open and use only an authorized scratch setup.
 
 ## Phase queue
 
