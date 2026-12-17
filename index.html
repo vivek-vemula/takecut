@@ -316,6 +316,13 @@
             </select>
             <button id="txWordReset" type="button" title="Reset this word's styling">Reset word</button>
           </div>
+          <div class="chips" id="txSfxCueControls">
+            <label>Caption cue for this word <select id="txSfxWordCue">
+              <option value="">None</option><option value="pop">Pop</option><option value="click">Click</option>
+              <option value="whoosh">Whoosh</option><option value="impact">Impact</option>
+            </select></label>
+            <button id="txSfxSaveCue" type="button">Set cue on this word</button>
+          </div>
           <div id="txWordError" class="inline-error" role="alert" hidden></div>
         </div>
       </div>
@@ -335,6 +342,16 @@
         <div id="organizer"></div>
         <div id="styleControls"></div>
       </div>
+
+      <details id="brandKitPanel">
+        <summary>Client brand kit</summary>
+        <div id="brandKitReview"></div>
+      </details>
+      <details id="sfxPanel">
+        <summary>Caption sound effects</summary>
+        <p>Set sounds on individual words above, then preview a generated sound or export the approved cues as a separate WAV. This does not change the timeline or dialogue.</p>
+        <div id="captionSfxReview"></div>
+      </details>
 
       <div id="plainInfo" hidden>
         <p>Group words into editable Premiere subtitles.</p>

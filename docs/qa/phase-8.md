@@ -27,3 +27,11 @@ Second isolated checkpoint: 185/185 automated tests passed; macOS ZIP built and 
 - Only explicit Roman Rendered MOV uses the approved spelling layer. Native transcript JSON and primary SRT remain canonical; the separate display SRT matches the MOV projection. Stale approvals and native-to-Roman in-place switches fail instead of silently producing a native or unrelated result. Real sidecar write/read and codec regression tests pass; Roman render/host calls were simulated.
 - The speaker panel is independently tested but not mounted in this snapshot. [Face-box trial](phase8-face-detection.md) and [diarization trial](phase8-speaker-diarization.md) used only generated or cleared material locally. They do not include live Premiere, user media or a redistribution commitment.
 - All 242 tests passed in the isolated snapshot; the Mac package passed integrity checks on Linux. Native picker adapter refuses overwrites and linked-media or symlink paths. Studio brand-kit and SFX mounting remains separate from this checkpoint.
+
+## Local brand kit and sound checkpoint
+
+258 automated tests passed in the checked source snapshot, and the Mac ZIP passed archive integrity checks on Linux.
+
+- TakeCut now mounts review-only brand kit import/export. Approved style apply preserves caption words, grouping and cut alignment. Missing fonts and asset references are reported; fonts/logos are not installed or fetched.
+- A cue is bound to the exact approved word text/interval. Audio previews are synthesized locally and approved cues export to a distinct non-overwriting WAV. Actual file write, leading silence, duration, cancellation and source audio refusal are covered. No native Premiere audio track was changed.
+- Speaker JSON intake accepts bounded explicit clip-relative records, preserves cross-speaker overlap and begins pending with unknown confidence. An equal clip duration is not proof of audio identity.
