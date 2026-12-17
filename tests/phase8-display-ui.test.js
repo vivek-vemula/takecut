@@ -144,3 +144,102 @@ test('saved and reopened TakeCut project exports approved Roman SRT only on expl
   assert.throws(()=>captionWordsForPublish(loaded.session,style,srtOptions,true),/No approved display spellings/)
   assert.deepEqual(await read(false,'Reverted'),canonical)
 })
+
+test('explicit batch review changes only selected display slots and keeps entered spellings', () => {
+  const f = fixture()
+  const session = f.session()
+  const original = structuredClone(session.words)
+  f.find()
+  f.el('displaySpelling').value = 'Telugu'
+  f.el('displayQueue').checked = true
+  f.el('displayQueue').onchange()
+  assert.equal(f.saves(),0)
+  assert.equal(f.el('displaySpelling').readOnly,true)
+  assert.match(f.el('displaySelectedSpellings').textContent,/తెలుగు → Telugu/)
+  f.el('displayNext').onclick()
+  assert.equal(f.el('displayOriginal').textContent,'नमस्ते')
+  f.el('displayNext').onclick()
+  f.el('displayQueue').checked = true
+  f.el('displayQueue').onchange()
+  assert.match(f.el('displayApproveBatch').textContent,/Approve 2 selected/)
+  f.el('displayApproveBatch').onclick()
+  assert.equal(f.saves(),1)
+  assert.deepEqual(session.words,original)
+  assert.deepEqual(projectDisplayWords(session.words,session.displayEdits).map(w=>w.text),
+    ['Telugu','TRYB','₹5,000','नमस्ते','tamizh','বাংলা'])
+  assert.equal(f.el('displayBatch').hidden,true)
+  f.el('displayRevert').onclick()
+  assert.deepEqual(projectDisplayWords(session.words,session.displayEdits).map(w=>w.text),
+    ['Telugu','TRYB','₹5,000','नमस्ते','தமிழ்','বাংলা'])
+})
+
+test('batch approval refuses every member when one selected proposal is stale', () => {
+  const f = fixture()
+  const session = f.session()
+  f.find()
+  for (let index=0; index<2; index++) {
+    f.el('displayQueue').checked = true
+    f.el('displayQueue').onchange()
+    if (index===0) f.el('displayNext').onclick()
+  }
+  session.words[3].end -= .1
+  f.el('displayApproveBatch').onclick()
+  assert.equal(f.saves(),0)
+  assert.equal(session.displayEdits,undefined)
+  assert.equal(f.el('displayBatch').hidden,true)
+  assert.match(f.el('displayGuard').textContent,/stale/i)
+  f.find()
+  f.el('displayQueue').checked = true
+  f.el('displayQueue').onchange()
+  f.review.invalidate()
+  assert.match(f.el('displayGuard').textContent,/changed.*Find spellings again/)
+  assert.equal(f.el('displayBatch').hidden,true)
+  assert.equal(session.displayEdits,undefined)
+})
+
+test('glossary edits are scoped to the project and only propose exact matches until approved', t => {
+  const f = fixture()
+  const session = f.session()
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(),'takecut-project-glossary-'))
+  const file = path.join(dir,'project.takecut.json')
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}))
+  const saveRule = (source,text) => {
+    f.el('displayGlossarySource').value = source
+    f.el('displayGlossaryText').value = text
+    f.el('displaySaveRule').onclick()
+  }
+  saveRule('తెలుగు','Telugu custom')
+  assert.deepEqual(session.displayGlossary,[{source:'తెలుగు',text:'Telugu custom'}])
+  assert.equal(session.displayEdits,undefined)
+  f.find('te')
+  assert.equal(f.el('displaySpelling').value,'Telugu custom')
+  f.el('displayAccept').onclick()
+  assert.equal(projectDisplayWords(session.words,session.displayEdits)[0].text,'Telugu custom')
+  saveRule('తెలుగు','Updated spelling')
+  assert.deepEqual(session.displayGlossary,[{source:'తెలుగు',text:'Updated spelling'}])
+  assert.equal(projectDisplayWords(session.words,session.displayEdits)[0].text,'Telugu custom')
+  // Duplicate or invalid input cannot replace an existing valid rule implicitly.
+  f.el('displayGlossaryList').value = ''
+  saveRule('తెలుగు','Replacement by accident')
+  assert.match(f.statuses.at(-1),/already has a rule/)
+  saveRule('TRYB','TRYB')
+  assert.match(f.statuses.at(-1),/different, single-line/)
+  assert.deepEqual(session.displayGlossary,[{source:'తెలుగు',text:'Updated spelling'}])
+  saveRule('TR','partial must not match')
+  f.find()
+  assert.equal(projectDisplayWords(session.words,session.displayEdits)[1].text,'TRYB')
+  saveProject(file,serializeProject({session}))
+  const anotherProject = fixture().session()
+  f.replace(anotherProject)
+  assert.equal(f.el('displayGlossarySource').value,'')
+  assert.equal(f.el('displayGlossaryText').value,'')
+  f.find('te')
+  assert.equal(f.el('displaySpelling').value,'telugu')
+  f.replace(loadProject(file).session)
+  f.el('displayGlossaryList').value = 'తెలుగు'
+  f.el('displayGlossaryList').onchange()
+  assert.equal(f.el('displayGlossaryText').value,'Updated spelling')
+  f.el('displayRemoveRule').onclick()
+  assert.deepEqual(f.session().displayGlossary,[{source:'TR',text:'partial must not match'}])
+  assert.equal(projectDisplayWords(f.session().words,f.session().displayEdits)[0].text,'Telugu custom')
+})

@@ -172,11 +172,18 @@
           </label>
           <button id="displayFind" type="button">Find spellings</button>
           <p id="displaySummary" role="status"></p>
+          <p id="displayGuard" role="status" hidden></p>
+          <div id="displayBatch" hidden>
+            <p id="displaySelectedSpellings"></p>
+            <button id="displayApproveBatch" type="button">Approve selected spellings</button>
+            <button id="displayClearBatch" type="button">Clear selection</button>
+          </div>
           <div id="displayComparison" hidden>
             <table aria-label="Compare original and display spelling">
               <thead><tr><th scope="col">Original transcript</th><th scope="col">Display spelling</th></tr></thead>
               <tbody><tr><td id="displayOriginal" dir="auto"></td><td><input id="displaySpelling" type="text" aria-label="Display spelling" maxlength="1000"></td></tr></tbody>
             </table>
+            <label id="displayQueueLabel">Select this spelling for batch approval<input id="displayQueue" type="checkbox"></label>
             <div class="chips">
               <button id="displayPrevious" type="button">Previous</button>
               <button id="displayNext" type="button">Next</button>
@@ -185,6 +192,17 @@
               <button id="displayRevert" type="button" hidden>Revert to original</button>
             </div>
           </div>
+          <details>
+            <summary>Project spelling glossary</summary>
+            <p>Save exact, case-sensitive word spellings for this project. Rules make future suggestions only. They do not apply automatically or change past approvals.</p>
+            <label>Saved rule<select id="displayGlossaryList"><option value="">New glossary rule</option></select></label>
+            <label>Original word <input id="displayGlossarySource" type="text" maxlength="1000" dir="auto"></label>
+            <label>Preferred spelling <input id="displayGlossaryText" type="text" maxlength="1000"></label>
+            <div class="chips">
+              <button id="displaySaveRule" type="button">Save rule</button>
+              <button id="displayRemoveRule" type="button">Remove selected rule</button>
+            </div>
+          </details>
         </details>
 
         <div id="transcript" class="expanded"></div>

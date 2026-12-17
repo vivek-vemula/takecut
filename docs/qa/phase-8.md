@@ -1,0 +1,18 @@
+# Phase 8 evidence log
+
+## 8A first development checkpoint: reversible display review
+
+- Verified branch checkpoint: 143/143 automated tests and macOS archive creation/integrity on Linux. This is a development checkpoint, not a Premiere-verified release.
+- Original words, timing and manual breaks remain canonical. Approvals are attached to source identity and saved as separate versioned project metadata. Current safe output is Roman SRT file-only with explicit opt-in; native exports stay unchanged. Spoken English strings, punctuation and currencies remain present.
+- Actual evidence: file-level JSON save/reopen and native vs Roman SRT outputs with matching timing/line breaks; test-generated mixed Telugu, Hindi, Tamil, English and unsupported text. These are not native Premiere UI clicks or live font-shaping evidence.
+- Later verified checkpoint: a project-scoped exact-match glossary and checked-only batch approval do not apply suggestions by themselves. One stale choice blocks the batch.
+- Remaining 8A: approved spellings through editable rendered MOV, same-slot MOGRT and Properties reconciliation, native host font/shaping and true side-by-side export/reopen. A plain Roman output text must never be reinterpreted as new words in a canonical timed caption.
+- Remaining 8B–D exit criteria: integrated client suggestions and word styling, optional local diarization and face detector input with uncertainty, per-speaker styles and safe zones, portable kit UI and isolated approved cue track/WAV. Pure module tests are not product verification.
+
+## Independent Phase 8 tool foundations
+
+Second isolated checkpoint: 185/185 automated tests passed; macOS ZIP built and passed integrity checks on Linux. No live Premiere claim.
+
+- 8B: Pure local client glossary spelling and emphasis candidates, with reasons and original ranges. Quantity-changing suggestions, stale anchors, and protected manual words fail safely. No automatic edits.
+- 8C: Pure speaker-turn editing reports overlaps and ambiguity; pure face-safe layout uses supplied bounding boxes, shot resets, safe masks and manual locks. Neither ships a detector yet.
+- 8D: Brand kit serialization validates rights declarations and reports missing fonts/assets without reading or fetching them. Approved generated cues export a separate 48 kHz PCM WAV without replacing dialogue. FFprobe verified the output. No live track placement performed.

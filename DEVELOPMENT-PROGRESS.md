@@ -38,7 +38,7 @@ On a CC-BY-4.0 [Google FLEURS](https://huggingface.co/datasets/google/fleurs) Te
 
 - Pure local suggestions for Telugu, Hindi and Tamil with editable spellings, source identity, exact original intervals and unsupported glyph preservation. Approve, reject, or revert individual changes; accepted spellings are a separate project layer and canonical corrections protect that slot. Legacy projects remain readable.
 - Verified integration through saved project reopen and explicit Roman SRT file export, with 143/143 automated tests in the isolated snapshot and package integrity verified. Native SRT and all existing styled caption paths remain unchanged. Selected Roman display does not alter the transcript or directly enter Premiere Properties.
-- Still to implement: glossary user controls, styled MOV and MOGRT round trips preserving native source and timing, and native preview/host verification for script font/shaping. Speaker detections, emphasis, face layout, brand kits and cue audio are separate Phase 8 workstreams. Phase 8 is **not complete**.
+- Project glossary controls and checked-only atomic batch approval are in the next snapshot. Still to implement: styled MOV and MOGRT round trips preserving native source and timing, and native preview/host verification for script font/shaping. Phase 8 also has separately tested foundations for client spelling/emphasis suggestions, neutral speaker-turn review, caption-safe face layouts, portable brand kits and generated cue WAVs. These are not yet mounted as complete Premiere workflows. Phase 8 is **not complete**.
 - Publish Phase 8 development snapshots on `takecut/phase-8-multilingual` from the verified 6.2.2 test checkpoint; leave the stabilization branch and main untouched.
 
 ## Next executable task
