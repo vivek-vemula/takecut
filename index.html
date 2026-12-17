@@ -205,6 +205,31 @@
           </details>
         </details>
 
+        <details id="clientReviewPanel" hidden>
+          <summary>Review spelling and emphasis</summary>
+          <p>Suggestions are local. Read what will change before accepting. Approved spelling fixes edit the original transcript and can be undone. No dialogue or timing is added. This is separate from Roman display spellings.</p>
+          <div id="clientSuggestionReview"></div>
+          <details>
+            <summary>Project vocabulary for spelling</summary>
+            <p>Enter only known spellings and forms heard in this project. Rules make suggestions, not automatic edits.</p>
+            <label>Saved rule <select id="clientGlossaryList"><option value="">New vocabulary rule</option></select></label>
+            <label>Correct name or term <input id="clientGlossaryCanonical" type="text" maxlength="240" dir="auto"></label>
+            <label>Forms you want to correct (one per line) <textarea id="clientGlossaryAliases" maxlength="4096" rows="2"></textarea></label>
+            <label>Type <select id="clientGlossaryCategory">
+              <option value="term">Term</option><option value="client">Client or person</option>
+              <option value="brand">Brand</option><option value="product">Product</option>
+            </select></label>
+            <label>Only after these words (optional) <input id="clientGlossaryBefore" type="text" maxlength="240" dir="auto"></label>
+            <label>Only before these words (optional) <input id="clientGlossaryAfter" type="text" maxlength="240" dir="auto"></label>
+            <label>Suggest emphasis for matching names <input id="clientGlossaryEmphasize" type="checkbox"></label>
+            <div class="chips">
+              <button id="clientGlossarySave" type="button">Save vocabulary rule</button>
+              <button id="clientGlossaryRemove" type="button">Remove selected rule</button>
+              <button id="clientClearRejections" type="button">Review rejected suggestions again</button>
+            </div>
+          </details>
+        </details>
+
         <div id="transcript" class="expanded"></div>
 
         <div id="txInspector" class="tx-inspector" hidden>

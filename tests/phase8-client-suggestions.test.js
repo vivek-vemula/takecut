@@ -2,7 +2,7 @@
 
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const {suggestClientWords,reviewClientWordSuggestions} = require('../lib/client-word-suggestions')
+const {normalizeClientGlossary,suggestClientWords,reviewClientWordSuggestions} = require('../lib/client-word-suggestions')
 
 function timed(texts) {
   return texts.map((text,i)=>Object.freeze({text,start:i/2,end:i/2+0.4,groupId:'g1'}))
@@ -173,4 +173,30 @@ test('honors seeded Phase 8A provenance and protects approved display overlays',
     {requireSource:true,protectedSourceIds:displayed})
   assert.equal(blocked.ok,false)
   assert.equal(blocked.words,words)
+})
+
+test('persisted client glossary uses the same bounded source rules as the matcher', () => {
+  const raw = [
+    {canonical:' TRYB ',aliases:['tryb','tribe','Tribe','try b','tribe 10 kg','tri\u202ebe'],category:'brand',before:' for '},
+    {canonical:'TRIB',aliases:['tribe'],category:'brand',before:'for',emphasize:false},
+    {canonical:' ₹25,000 ',aliases:['₹250.00']},
+    {canonical:'₹25000',aliases:['₹25,000']},
+    {canonical:'Power Shorts',aliases:['power shorts','big pants','pants'],category:'product'},
+    {canonical:'hidden',aliases:['xxx'],category:'invalid'},
+    {canonical:'name',before:'[invalid]'},
+    {canonical:' TRYB ',aliases:['tribe'],category:'brand',before:'for'}
+  ]
+  // Punctuation-bearing amounts stay in the original transcript. Their
+  // canonical terms cannot acquire spelling aliases, even from saved data.
+  const actual = normalizeClientGlossary(raw)
+  assert.deepEqual(actual,[
+    {canonical:'TRYB',aliases:['tribe'],category:'brand',before:'for'},
+    {canonical:'TRIB',aliases:['tribe'],category:'brand',before:'for',emphasize:false},
+    {canonical:'₹25000',aliases:[],category:'term'},
+    {canonical:'Power Shorts',aliases:['big pants'],category:'product'}
+  ])
+  assert.deepEqual(normalizeClientGlossary(actual),actual)
+  const words = timed(['for','tribe','big','pants','₹25,000'])
+  assert.deepEqual(suggestClientWords(words,raw),suggestClientWords(words,actual))
+  assert.equal(owned(suggestClientWords(words,actual),'spelling',1),undefined)
 })

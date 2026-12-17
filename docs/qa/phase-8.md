@@ -16,3 +16,8 @@ Second isolated checkpoint: 185/185 automated tests passed; macOS ZIP built and 
 - 8B: Pure local client glossary spelling and emphasis candidates, with reasons and original ranges. Quantity-changing suggestions, stale anchors, and protected manual words fail safely. No automatic edits.
 - 8C: Pure speaker-turn editing reports overlaps and ambiguity; pure face-safe layout uses supplied bounding boxes, shot resets, safe masks and manual locks. Neither ships a detector yet.
 - 8D: Brand kit serialization validates rights declarations and reports missing fonts/assets without reading or fetching them. Approved generated cues export a separate 48 kHz PCM WAV without replacing dialogue. FFprobe verified the output. No live track placement performed.
+
+## Review integration checkpoint
+
+- 210/210 automated tests passed from the isolated Stage 8 snapshot. Client vocabulary and rejections persist across project save/reopen, approval checks current selection and provenance, and one approved batch is undoable. No effect is applied without an explicit action.
+- The brand kit/SFX panes are tested components, not mounted in Studio in this checkpoint. The same-slot MOGRT timing prototype neutralizes animation on unsafe readback and does not activate any shipped template.
