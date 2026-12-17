@@ -39,6 +39,8 @@ The installer checks the full Whisper model and both motion graphics templates. 
 
 For a separate source video, expand the rough cut controls, analyze the clip, and review the proposed removals before importing the edit.
 
+Whisper remains the default. An [experimental local Telugu option](https://github.com/vivek-vemula/takecut/blob/takecut/phase-7.2-stabilization/docs/qa/phase-7.2-indic-setup.md) can be tested with an explicitly approved, separately prepared local runtime. It is not bundled, and mixed-language accuracy and Premiere timing are not yet verified.
+
 ## Develop and package
 
 The repo root is the CEP source. `CSXS/manifest.xml` loads `index.html`, which starts `panel.js`. The panel uses the Node runtime provided by CEP. Both After Effects templates are prebuilt in `assets/`. The authoring scripts in `scripts/` resolve that directory relative to the checkout.
