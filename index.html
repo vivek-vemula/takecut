@@ -159,6 +159,34 @@
           </div>
         </div>
 
+        <details id="displayReview" hidden>
+          <summary>Review Roman spellings</summary>
+          <p>Compare the original transcript with suggested Latin-script spellings. This is not translation. Only approved spellings can be used in a Roman SRT file; styled captions, subtitles added to Premiere and the transcript stay original.</p>
+          <label>Script to review
+            <select id="displayLanguage">
+              <option value="auto">Detect Telugu, Hindi and Tamil</option>
+              <option value="te">Telugu (తెలుగు)</option>
+              <option value="hi">Hindi (हिन्दी)</option>
+              <option value="ta">Tamil (தமிழ்)</option>
+            </select>
+          </label>
+          <button id="displayFind" type="button">Find spellings</button>
+          <p id="displaySummary" role="status"></p>
+          <div id="displayComparison" hidden>
+            <table aria-label="Compare original and display spelling">
+              <thead><tr><th scope="col">Original transcript</th><th scope="col">Display spelling</th></tr></thead>
+              <tbody><tr><td id="displayOriginal" dir="auto"></td><td><input id="displaySpelling" type="text" aria-label="Display spelling" maxlength="1000"></td></tr></tbody>
+            </table>
+            <div class="chips">
+              <button id="displayPrevious" type="button">Previous</button>
+              <button id="displayNext" type="button">Next</button>
+              <button id="displayAccept" type="button">Approve spelling</button>
+              <button id="displayReject" type="button">Keep original</button>
+              <button id="displayRevert" type="button" hidden>Revert to original</button>
+            </div>
+          </div>
+        </details>
+
         <div id="transcript" class="expanded"></div>
 
         <div id="txInspector" class="tx-inspector" hidden>
@@ -265,6 +293,7 @@
         <p>Group words into editable Premiere subtitles.</p>
         <label>Words per subtitle<input id="cueSize" type="number" min="1" max="20" value="7"></label>
         <label>Export SRT only<input type="checkbox" id="exportOnly"></label>
+        <label id="displayExport" hidden>Use approved Roman spellings in this SRT<input type="checkbox" id="displayRomanSrt"></label>
       </div>
 
       <h2>Save location</h2>

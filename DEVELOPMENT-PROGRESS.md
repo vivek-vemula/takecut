@@ -34,10 +34,17 @@ On a CC-BY-4.0 [Google FLEURS](https://huggingface.co/datasets/google/fleurs) Te
 - Actual local Linux pipeline: 7 Telugu words, WER 1/7, CER 1/43 on the same 3.84-second FLEURS utterance; no overlap or out-of-range intervals. Approximate start/end were 0.640/3.080 s, not verified against hand-timed speech. Generated 3-second silence skipped the decoder. Two plain Telugu tests used the alternate successfully, but Telugu/English mixing remains weak. See [setup and limitations](docs/qa/phase-7.2-indic-setup.md).
 - 122 automated tests pass at this snapshot and package builds on Linux. 6.2.2 is a test candidate, not a production release. Actual Premiere folder dialog, live Properties edits, Mac runtime timing, long and mixed-language speech, and AE-closed playback remain unverified. These live-only checks are carried forward rather than treated as passes.
 
+## Phase 8A first development slice (in progress)
+
+- Pure local suggestions for Telugu, Hindi and Tamil with editable spellings, source identity, exact original intervals and unsupported glyph preservation. Approve, reject, or revert individual changes; accepted spellings are a separate project layer and canonical corrections protect that slot. Legacy projects remain readable.
+- Verified integration through saved project reopen and explicit Roman SRT file export, with 143/143 automated tests in the isolated snapshot and package integrity verified. Native SRT and all existing styled caption paths remain unchanged. Selected Roman display does not alter the transcript or directly enter Premiere Properties.
+- Still to implement: glossary user controls, styled MOV and MOGRT round trips preserving native source and timing, and native preview/host verification for script font/shaping. Speaker detections, emphasis, face layout, brand kits and cue audio are separate Phase 8 workstreams. Phase 8 is **not complete**.
+- Publish Phase 8 development snapshots on `takecut/phase-8-multilingual` from the verified 6.2.2 test checkpoint; leave the stabilization branch and main untouched.
+
 ## Next executable task
 
-Carry forward the remaining live Phase 7.2 checkpoints in the QA matrix. Do not replace the installed panel or change security settings without separate authorization. Phase 8 next: implement reversible native/Roman display transforms with stable timing, explicit diff and protected manual edits; add deterministic tests on mixed Telugu, Hindi and Tamil text before wiring panel controls. Preserve the source transcript and default behavior.
+Carry forward the remaining live Phase 7.2 checkpoints in the QA matrix. Do not replace the installed panel or change security settings without separate authorization. Continue Phase 8A with glossary review controls and styled Roman export using versioned source/display separation. Prove same-slot one-to-many text survives render sidecars and MOGRT readback without replacing the source. Preserve existing default behavior.
 
 ## Phase queue
 
-7.2 stabilization and regression gate → 8 multilingual captions, emphasis, speakers and brand kits → 9 reference video to preset → 10 safe text edits → 11 motion, beats and multicam → 12 contextual graphics → 13 B-roll → 14 repurposing → 15 audio, delivery and integrated Auto Edit. Phases 8–15 remain outstanding at this checkpoint. Keep results and known limits in the repo; do not mark historical or simulated host checks as fresh live passes.
+7.2 stabilization and regression gate → 8 multilingual captions, emphasis, speakers and brand kits → 9 reference video to preset → 10 safe text edits → 11 motion, beats and multicam → 12 contextual graphics → 13 B-roll → 14 repurposing → 15 audio, delivery and integrated Auto Edit. Phase 8 is underway. Phases 9–15 remain outstanding. Keep results and known limits in the repo; do not mark historical or simulated host checks as fresh live passes.
