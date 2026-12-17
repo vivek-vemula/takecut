@@ -2,7 +2,7 @@
 
 ## Current work: Phase 7.2 stabilization (in progress)
 
-- Baseline: main at `372b8c72787ca135a4c4131c4bea3cda5568ac2a`, CEP 6.2.1, clean fresh checkout from the owner's GitHub on December 17, 2026. Existing working installation not touched. No commit, push, install, or security changes authorized.
+- Baseline: main at `372b8c72787ca135a4c4131c4bea3cda5568ac2a`, CEP 6.2.1, clean fresh checkout from the owner's GitHub on December 17, 2026. Existing working installation not touched. The owner later authorized committing and pushing checked source only; no merge, release, installation, or security changes authorized. Local feature branch: `takecut/phase-7.2-stabilization`.
 - Host of this work block: Linux x86-64, Node 24.24.0, Python 3.12.16, FFmpeg/FFprobe 7.1.6. The bundled Whisper executable is Mach-O arm64; Linux cannot validate it or the Premiere panel live.
 - Baseline suite: 29 of 30 passed. The SRT probe test failed because it hardcoded a Mac-specific binary path. The test now uses FFprobe on PATH or `TAKECUT_TEST_FFPROBE`; shipped runtime paths are unchanged.
 - Implemented destination validation on choose and publish. Cancellation keeps the previous folder; an invalid custom folder fails instead of being silently recreated. The built-in project destination may still be created. Unicode SRT export verified with real file readback.
@@ -19,6 +19,14 @@
 ## Speech checkpoint
 
 On a CC-BY-4.0 [Google FLEURS](https://huggingface.co/datasets/google/fleurs) Telugu dev utterance (3.84 seconds, 7 reference words), upstream Whisper.cpp 1.8.2 on Linux with TakeCut's verified small q5_1 weights and equivalent flags yielded five Devanagari words: 100% WER and 90.7% CER with forced Telugu and VAD off. This reproduces a wrong-script failure in a Linux reference build, not in the bundled macOS binary. The bundled model and settings remain unchanged. Generated PCM silence was correctly skipped. Do not label native Telugu fixed.
+
+## Second work block (December 17)
+
+- Recovered cached preview audio using a fresh timeline range check, positive decoded media duration, project/sequence identity before host export, and cancel cleanup. Verified with real synthetic WAVs and a mocked host.
+- Hardened transparent MOV caption revision: probe original codec, stage files before publishing, reject collisions and clean private outputs on errors or pre-dispatch cancellation. After an ambiguous Premiere relink, retain both complete versions, not an unsafe deletion. Real FFmpeg QTRLE and ProRes 4444 round trips checked original bytes, codecs, alpha and frame count.
+- Added real FFmpeg encoder tests for 30000/1001, RGBA, Unicode paths, output collisions and cancellation. Added actual Studio control-path simulations for single-step drag undo/redo and zero opacity. If active follow-pill fill and glyph match exactly, the renderer now picks contrasting black or white without altering other words.
+- Second-block release checkpoint: 104/104 tests from the isolated staged source. The earlier 70-test checkpoint is published at `7404662` on the feature branch. Mac has Premiere 2027 and TakeCut 6.2.1 installed, but a separately testable scratch extension surface was not established; the new build has not been installed there.
+- Follow-up Whisper comparison on the same FLEURS utterance (v1.9.6 on Linux): forced Telugu small VAD on/off and medium VAD off all had 100% WER with Devanagari output. Peak RSS was about 596,000 KiB small vs 1,308,000 KiB medium (recorded more precisely in the speech report). Medium is not a justified replacement. An IndicConformer Telugu INT8 test produced native Telugu at 1/7 and 2/13 WER on two plain FLEURS utterances; mixed-language performance was materially worse. [Comparison](docs/qa/phase-7.2-local-asr.md). Optional integration is under test and was not included in this checkpoint.
 
 ## Next executable task
 
