@@ -53,3 +53,9 @@ Second isolated checkpoint: 185/185 automated tests passed; macOS ZIP built and 
 - Per-word style review is mounted with active preset and output compatibility, provenance, and protected-word checks. Styles and separately approved cue metadata share one undo/redo step. Review never starts rendering or creates a cue without approval.
 - The English cue planner, isolated review panel, and checked local picker/export adapter are available for integration. They keep native captions untouched, require exact source/range and explicit per-cue approval, and export only a separate English SRT. No new automatic translation provider is enabled.
 - Isolated suite: 301 pass, zero failures, one optional fixture skipped. macOS ZIP integrity verified on Linux. No native Premiere/After Effects verification in this checkpoint.
+
+## Mounted English cue comparison and separate SRT
+
+- Local English cue manifests are explicitly selected and authorized in Studio. Compare native and English side by side, approve timed cues individually and export only those cues in a new SRT. Existing native captions, project files and dialogue are not overwritten. Changed transcript or sequence invalidates an outstanding draft.
+- Actual disposable JSON and SRT file reads/writes were verified behind mocked native dialogs. No automatic translator/provider was added. Face layout review is tested standalone; it does not yet establish a live Premiere path.
+- Isolated suite: 314 passes, zero failures, one optional fixture skipped. macOS ZIP integrity was checked on Linux.

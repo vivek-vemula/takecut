@@ -209,6 +209,16 @@
           </details>
         </details>
 
+        <details id="englishCuePanel" hidden>
+          <summary>Review supplied English subtitles</summary>
+          <p>Use a local TakeCut English cue JSON generated separately for this clip. The import does not translate or upload your captions. Approved cues export to their own English SRT; native text and timing stay intact.</p>
+          <details>
+            <summary>Local JSON format</summary>
+            <p>Use type <code>takecut-english-cues</code>, version <code>1</code> and a <code>candidates</code> array. Each cue supplies English <code>text</code>, <code>start</code> and <code>end</code> in seconds, <code>timeBase</code> set to <code>clip</code> (relative to In) or <code>source</code> (original transcript times), and <code>origin</code> set to <code>human</code> or <code>local-decoded</code>. Optional <code>sourceText</code> and <code>sourceIds</code> are checked against the current transcript.</p>
+          </details>
+          <div id="englishCueReview"></div>
+        </details>
+
         <details id="captionEmphasisPanel" hidden>
           <summary>Review per-word styling and sound</summary>
           <p>Review font, color, size, animation and icons against the selected renderer. Use a supported Kinetic MOV preset for per-word styling. Generated cues need separate approval and can only be exported as a separate WAV.</p>
