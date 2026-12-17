@@ -43,10 +43,16 @@ On a CC-BY-4.0 [Google FLEURS](https://huggingface.co/datasets/google/fleurs) Te
 - Brand kit and generated cue review are mounted: reviewed kit styles apply without changing caption grouping or dialogue, and approved word cues can preview or export a standalone WAV. Premiere track placement was not changed. A V2 same-slot native title timing prototype passed generated-expression simulations, but is deliberately not wired to the existing template. Do not replace shipped .mogrt assets without AE/Premiere verification.
 - Publish Phase 8 development snapshots on `takecut/phase-8-multilingual` from the verified 6.2.2 test checkpoint; leave the stabilization branch and main untouched.
 
+## Phase 8 • 6.3.0 review candidate
+
+- Integrated source-preserving native/Roman caption review, standalone English cues, opt-in Kinetic speaker styles, local pitch-and-pause proposals, optional reviewed static face positioning for separate original-script MOVs, reusable brand-safe guides and independent source-bound cue WAVs. Removed silent style/template downgrades, stale placements and lost display approvals after undo.
+- The mixed-language two-speaker fixture preserved timing, labels, graphics, manual breaks and separate audio after reopening. **378 passed, zero failed, one optional external YuNet fixture skipped.** See [candidate evidence and open host checks](docs/qa/phase-8.md#630-review-candidate) and [control matrix](docs/qa/phase-8.csv). The unchanged installed 6.2.1 panel is not evidence for this candidate. No live Adobe or production certification.
+- Authorization was extended to checked phase-specific GitHub publication through Phase 10, not replacing the installed panel, merging main or changing security settings.
+
 ## Next executable task
 
-Carry forward the remaining live Phase 7.2 checkpoints in the QA matrix. Do not replace the installed panel or change security settings without separate authorization. Continue Phase 8A with standalone Editor verification and an authored, separate V2 MOGRT tied to exact source slots. The existing MOGRT remains gated until a rebuilt asset is checked on an authorized AE/Premiere scratch host. Neutral speaker review is mounted, with explicit host/range binding and a separate local JSON picker; it leaves caption timing and host tracks unchanged. Continue the optional face/safe-zone path. Brand and separate cue WAV are wired. Checked per-word renderer styling and translation review still need clear in-panel integration. Preserve existing defaults.
+Phase 9: infer an editable caption preset from an explicitly chosen local reference, with confidence, unmatched attributes and side-by-side preview. Carry unresolved Adobe checks forward separately. Preserve ordinary native output and keep the distinct V2 template disabled until tested on an authorized scratch host.
 
 ## Phase queue
 
-7.2 stabilization and regression gate → 8 multilingual captions, emphasis, speakers and brand kits → 9 reference video to preset → 10 safe text edits → 11 motion, beats and multicam → 12 contextual graphics → 13 B-roll → 14 repurposing → 15 audio, delivery and integrated Auto Edit. Phase 8 is underway. Phases 9–15 remain outstanding. Keep results and known limits in the repo; do not mark historical or simulated host checks as fresh live passes.
+7.2 stabilization and 8 multilingual review candidates → 9 reference video to preset → 10 safe text edits → 11 motion, beats and multicam → 12 contextual graphics → 13 B-roll → 14 repurposing → 15 audio, delivery and integrated Auto Edit. Phase 9 onward outstanding at this checkpoint.

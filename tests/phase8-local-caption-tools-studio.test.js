@@ -6,6 +6,8 @@ const os = require('node:os')
 const path = require('node:path')
 const {mountLocalCaptionTools,changeCaptionCue,captionSfxDraft,buildBrandKitDraft} = require('../lib/studio')
 const {parseBrandKit,serializeBrandKit} = require('../lib/brand-kit')
+const {seedDisplaySources} = require('../lib/display-edits')
+const {createHash} = require('node:crypto')
 const {serializeProject,loadAutosave,saveAutosave} = require('../lib/project')
 const {styles} = require('../lib/paint')
 
@@ -25,9 +27,9 @@ function fixture(t) {
   t.after(()=>fs.rmSync(dir,{recursive:true,force:true}))
   const nodes = {brandKitReview:node('div'),captionSfxReview:node('div')}
   let session = {id:'scratch',target:dir,width:1080,height:1920,fps:30,offset:1,end:4,duration:8,
-    words:[{text:'choose',start:1.5,end:1.8,groupId:'g1',pageStart:true,breakAfter:'line'},
+    words:seedDisplaySources([{text:'choose',start:1.5,end:1.8,groupId:'g1',pageStart:true,breakAfter:'line'},
       {text:'తెలుగు',start:2,end:2.4,groupId:'g1',pageStart:false},
-      {text:'TRYB',start:2.5,end:3,groupId:'g2',pageStart:true}]}
+      {text:'TRYB',start:2.5,end:3,groupId:'g2',pageStart:true}])}
   let style = {...styles[0],font:'Arial',alignCuts:true,sfx:true}
   let source,output,delay
   const opened = [], saved = [], applied = [], status = [], clips = [], revoked = []
@@ -141,4 +143,24 @@ test('session or a changed cue invalidates detached WAV save before the picker r
   resolve({data:output})
   assert.equal(await pending,false)
   assert.equal(fs.existsSync(output),false)
+})
+
+test('recreated or ambiguous source IDs never inherit an approved cue, and legacy v1 cannot replay', t => {
+  const f = fixture(t), session = f.session(), original = session.words[0]
+  const previousKey='cue_'+createHash('sha256').update(JSON.stringify([original.text,original.start,original.end])).digest('hex').slice(0,32)
+  session.options={captionSfx:{version:1,cues:[{wordId:previousKey,type:'impact'}]}}
+  assert.equal(captionSfxDraft(session),null)
+  assert.equal(changeCaptionCue(session,original,'pop'),true)
+  assert.equal(session.options.captionSfx.version,2)
+  const approved=captionSfxDraft(session)
+  const recreated={...original,displaySourceId:'ds_'+'ff'.repeat(16)}
+  session.words[0]=recreated
+  assert.deepEqual(captionSfxDraft(session).events,[])
+  session.words[0]=original
+  assert.deepEqual(captionSfxDraft(session),approved)
+  session.words[1]={...session.words[1],displaySourceId:original.displaySourceId}
+  assert.deepEqual(captionSfxDraft(session).events,[])
+  assert.equal(changeCaptionCue(session,original,'click'),false)
+  session.words[1]={...session.words[1],displaySourceId:undefined}
+  assert.equal(changeCaptionCue(session,session.words[1],'click'),false)
 })

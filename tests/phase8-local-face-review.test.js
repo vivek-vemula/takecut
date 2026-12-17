@@ -2,7 +2,7 @@
 
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const {createLocalFaceReview,mountLocalFaceReview,matchesFaceReviewContext} = require('../lib/local-face-review')
+const {createLocalFaceReview,mountLocalFaceReview,matchesFaceReviewContext,supportsCheckedFaceApply} = require('../lib/local-face-review')
 
 const cue = (id,start,extra={})=>({id,start,end:start+.5,width:.6,height:.14,...extra})
 const range = {start:1,end:4}
@@ -197,6 +197,56 @@ test('crowded observations are bounded before generating an expensive or mislead
   const controller = createLocalFaceReview({getSession:()=>active,analyze:async()=>({status:'review-required',frames,faces}),
     compareAndSet:()=>assert.fail('too crowded for automatic placement')})
   assert.equal((await controller.start(fromChooser)).status,'blocked')
+})
+
+test('checked Apply awaits live confirmation; the exact epoch, range and selected slots survive the await',async()=>{
+  assert.equal(supportsCheckedFaceApply,true)
+  const active=session(), confirmation=deferred(), commits=[]
+  let captured
+  const controller=createLocalFaceReview({getSession:()=>active,analyze:async()=>results(),
+    confirmCurrent:state=>{captured=state;return confirmation.promise},
+    compareAndSet:request=>{commits.push(request);return true}})
+  const current=await controller.start(fromChooser)
+  const chosen=['face']
+  const pending=controller.apply(current.epoch,chosen)
+  assert.strictEqual(captured.epoch,current.epoch)
+  assert.deepEqual(captured.range,range)
+  assert.equal(matchesFaceReviewContext(active,captured.expected),true)
+  assert.equal(commits.length,0)
+  assert.equal(controller.getReview().confirming,true)
+  assert.equal(controller.apply(current.epoch,['zone']).status,'blocked')
+  chosen[0]='zone'
+  confirmation.resolve(true)
+  assert.equal((await pending).ok,true)
+  assert.deepEqual(commits.map(request=>request.updates.map(u=>u.id)),[['face']])
+})
+
+test('checked Apply cannot commit after a stale scope, failed live check, or newer candidate epoch',async()=>{
+  for (const mode of ['changed','failed','throw','superseded','cancelled']) {
+    let active=session(), commits=0, signal
+    const confirmation=deferred()
+    const controller=createLocalFaceReview({getSession:()=>active,analyze:async()=>results(),
+      confirmCurrent:state=>{
+        signal=state.signal
+        if (mode==='throw') throw new Error('live host unavailable')
+        return confirmation.promise
+      },compareAndSet:()=>{commits++;return true}})
+    const current=await controller.start(fromChooser)
+    const pending=controller.apply(current.epoch,['face'])
+    if (mode==='changed') active={...active,sequenceId:'changed during check'}
+    if (mode==='superseded') {
+      const next=await controller.start(fromChooser)
+      assert.notStrictEqual(next.epoch,current.epoch)
+      assert.equal(signal.aborted,true)
+    }
+    if (mode==='cancelled') {
+      controller.reset()
+      assert.equal(signal.aborted,true)
+    }
+    confirmation.resolve(mode==='failed' ? 'not a boolean approval' : true)
+    assert.equal((await pending).status,'stale')
+    assert.equal(commits,0)
+  }
 })
 
 function fakePanel() {

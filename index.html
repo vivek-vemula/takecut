@@ -1,12 +1,12 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; img-src data:; media-src file: blob:; font-src 'self'; script-src 'self'">
-<title>TakeCut v6.2.2</title><link rel="stylesheet" href="panel.css?v=6.2.2"></head>
+<title>TakeCut v6.3.0</title><link rel="stylesheet" href="panel.css?v=6.3.0"></head>
 <body>
 <header>
   <button id="back" hidden>‹ Back</button>
   <div class="brand-stack">
-    <h1>TakeCut <span id="versionTag" class="ver-pill">v6.2.2</span></h1>
+    <h1>TakeCut <span id="versionTag" class="ver-pill">v6.3.0</span></h1>
     <div id="mogrtStatusBadge" class="hdr-badge" role="status">Checking MOGRT…</div>
   </div>
   <div class="header-actions">
@@ -359,10 +359,36 @@
         <div id="styleControls"></div>
       </div>
 
+      <details id="faceReviewPanel" hidden>
+        <summary>Review face-safe caption positions</summary>
+        <p id="faceAvailable"></p>
+        <div id="faceReviewInputs" hidden>
+          <p>Choose a clean, already oriented MOV or MP4 exported from this exact sequence range, starting at zero in the file. TakeCut checks its size and duration, not its identity. No audio, landmarks or face identities are used.</p>
+          <label>Timeline start (seconds)<input id="faceReviewStart" type="number" min="0" step=".001"></label>
+          <label>Timeline end (seconds)<input id="faceReviewEnd" type="number" min="0" step=".001"></label>
+          <label>Allow reviewed changes to the current positions (off keeps them locked)<input id="faceReviewAllow" type="checkbox"></label>
+          <button id="faceChooseRoot" type="button">Choose trusted runtime folder…</button>
+          <button id="faceChoosePython" type="button">Choose copied Python executable…</button>
+          <button id="faceChoosePackages" type="button">Choose approved Python packages…</button>
+          <button id="faceChooseModel" type="button">Choose pinned YuNet model…</button>
+          <button id="faceChooseFFmpeg" type="button">Choose local FFmpeg executable…</button>
+          <button id="faceChooseFFprobe" type="button">Choose local FFprobe executable…</button>
+          <label>I trust these local runtime files and approve running them for one analysis.<input id="faceApproveRuntime" type="checkbox"></label>
+          <button id="faceChooseVideo" type="button">Choose the exact local sequence export…</button>
+          <label>I confirm this file is the exact sequence export for the selected range and approve analyzing it locally.<input id="faceApproveVideo" type="checkbox"></label>
+          <button id="faceClearPositions" type="button">Clear approved preview positions</button>
+          <div id="facePlacementReview"></div>
+          <label>Use reviewed positions in separate native-script MOV clips<input id="faceUseInMov" type="checkbox"></label>
+        </div>
+      </details>
+
       <details id="speakerReviewPanel" hidden>
         <summary>Review speaker turns</summary>
-        <p>Open candidate times from a trusted local producer. TakeCut does not run a speaker detector, read or upload audio for this import, or verify identities. A matching duration does not prove this is the same audio.</p>
-        <p>Speaker labels and styles are review notes only. They do not alter the transcript, captions or timeline. Neutral review data is kept only when you explicitly Save the TakeCut project.</p>
+        <p>For a fresh transcription up to 10 minutes, detect possible turns locally from the temporary audio. Pitch changes and pauses can confuse speakers, miss overlaps, or split one speaker. Nothing is uploaded or identified.</p>
+        <button type="button" id="speakerDetectTurns">Detect possible turns from local audio</button>
+        <button type="button" id="speakerCancelDetection" hidden>Cancel detection</button>
+        <p>Or import candidate times from a trusted local producer. A matching duration does not prove this is the same audio.</p>
+        <p>Confirm each turn before previewing a speaker style. Manual formatting, uncertain speech and overlapping turns are skipped. Neutral review data is kept only when you explicitly Save the TakeCut project.</p>
         <p id="speakerSourceRange" role="status"></p>
         <label>I confirm that this JSON was made from the exact sequence audio and range shown above.<input id="speakerSourceConfirmed" type="checkbox"></label>
         <button id="speakerChooseCandidates" type="button">Choose local speaker candidate JSON…</button>
@@ -371,6 +397,10 @@
         <button id="speakerUndoReview" type="button" hidden>Undo speaker review change</button>
         <p id="speakerStageStatus" role="status" aria-live="polite"></p>
         <div id="speakerTurnReview"></div>
+        <button type="button" id="speakerPreviewStyle">Preview confirmed speaker styles</button>
+        <p id="speakerStyleStatus" role="status" aria-live="polite"></p>
+        <label>Use previewed speaker styles in Kinetic MOV<input id="speakerUseStyle" type="checkbox" disabled></label>
+        <button type="button" id="speakerClearStyle">Clear speaker style preview</button>
       </details>
 
       <details id="brandKitPanel">
@@ -379,7 +409,7 @@
       </details>
       <details id="sfxPanel">
         <summary>Caption sound effects</summary>
-        <p>Set sounds on individual words above, then preview a generated sound or export the approved cues as a separate WAV. This does not change the timeline or dialogue.</p>
+        <p>Set sounds on unchanged source words above, then preview a generated sound or export the approved cues as a separate WAV. Older cue approvals need to be approved again. This does not change the timeline or dialogue.</p>
         <div id="captionSfxReview"></div>
       </details>
 
@@ -477,4 +507,4 @@
 <div id="ranges"></div>
 <button class="primary" id="create">Save and import a new sequence</button>
 </section>
-</details><script src="panel.js?v=6.2.2"></script></body></html>
+</details><script src="panel.js?v=6.3.0"></script></body></html>

@@ -4,6 +4,16 @@ TakeCut is a CEP panel for editing captions and rough cuts on Apple silicon Macs
 
 [Preview the presets](https://github.com/vivek-vemula/takecut/blob/main/docs/qa/qa_29_presets_render_sheet.png) · [See the editable graphics](https://github.com/vivek-vemula/takecut/blob/main/docs/qa/qa_all_24_mogrts_render_sheet.png) · [Read the 6.2.1 QA report](https://github.com/vivek-vemula/takecut/blob/main/docs/qa/TakeCut-QA-Report.md)
 
+## Phase 8 • 6.3.0 review build
+
+Use a duplicate sequence for review. The existing native MOGRTs and default Whisper route remain unchanged. The automated checks use local media and simulated Adobe calls, not a certification of the installed panel.
+
+- **Caption script:** Keep native text or review Roman spellings for Telugu, Hindi and Tamil. Choose explicit Roman SRT or Rendered MOV; the MOV keeps the original and display sidecars. Existing Whisper translation is separate from importing and approving a timed English cue list.
+- **Corrections and emphasis:** Review local suggestions, apply only selected items, or undo a batch. Use a Kinetic Rendered MOV for per-word effects. Unsupported native output stops rather than discarding an approved style.
+- **Speakers:** On a fresh saved-sequence transcription of up to 10 minutes, use **Detect possible turns from local audio** or import a trusted local candidate list. Confirm, split, or merge turns and edit speaker styles. The detector uses pitch and pauses. It may split one voice or confuse speakers; it cannot distinguish overlap. Choose a Kinetic preset and Rendered MOV, preview the styles and opt in to render. Save the project explicitly to retain the reviewed labels.
+- **Positions:** Optional static Classic review needs a separately prepared trusted local YuNet runtime and an exact clean video export. Choose a range of up to 30 seconds, check suggested positions and opt in to separate, original-script MOV clips. No runtime, face images or identities are saved.
+- **Client kit and sounds:** Import/export visual settings and declared local assets, display a safe-zone guide and approve individual cues for a separate WAV. No font or logo files are fetched, and dialogue is not overwritten.
+
 ## Install on macOS
 
 The reference setup is **Premiere Pro 2027 with CEP 12** in its standard location under `/Applications`. The bundled Whisper executable requires Apple silicon. TakeCut uses Homebrew's `ffmpeg` and `ffprobe` in `/opt/homebrew/bin`.

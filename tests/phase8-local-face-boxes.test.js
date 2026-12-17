@@ -6,6 +6,10 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const crypto = require('node:crypto')
+const {execFileSync} = require('node:child_process')
+const {EventEmitter} = require('node:events')
+const {createRequire} = require('node:module')
+const vm = require('node:vm')
 const {approveLocalFaceRuntime,approveLocalFaceVideo,analyzeLocalFaceBoxes,mapLocalFaceSamples} = require('../lib/local-face-boxes')
 
 const portrait = {width:540,height:960,start:1,end:2.8,sequenceOffset:10,shotCuts:[11.7,12.6]}
@@ -77,6 +81,129 @@ test('separately approved video grants are opaque, filename-only links and long 
   await assert.rejects(approveLocalFaceVideo({videoPath:movie,start:0,end:1}),/shared write access/)
 })
 
+test('expected video geometry and duration are an all-or-none explicit bounded approval', async t=>{
+  const dir = fixture(t)
+  const videoPath = path.join(dir,'authorized demonstration.mov')
+  fs.writeFileSync(videoPath,'not decoded during approval')
+  const constant = {videoPath,start:0,end:2}
+  const triple = {expectedWidth:540,expectedHeight:960,expectedDuration:2}
+  const {supportsExpectedFaceGeometry} = require('../lib/local-face-boxes')
+  assert.equal(supportsExpectedFaceGeometry,true)
+  assert.equal(JSON.stringify(await approveLocalFaceVideo({...constant,...triple})),'{}')
+  await assert.rejects(approveLocalFaceVideo({...constant,expectedWidth:540}),/expected|binding/i)
+  await assert.rejects(approveLocalFaceVideo({...constant,...triple,expectedWidth:0}),/dimensions|expected/i)
+  await assert.rejects(approveLocalFaceVideo({...constant,...triple,expectedHeight:960.5}),/dimensions|expected/i)
+  await assert.rejects(approveLocalFaceVideo({...constant,...triple,expectedDuration:1.999}),/expected.*range|range.*duration/i)
+  await assert.rejects(approveLocalFaceVideo({...constant,...triple,expectedDuration:'2'}),/expected.*duration/i)
+})
+
+function controlledRuntime(t,config = {}) {
+  const dir = fixture(t)
+  const bin = path.join(dir,'bin'), packagesPath = path.join(dir,'packages')
+  fs.mkdirSync(bin);fs.mkdirSync(packagesPath)
+  const files = {trustedRoot:dir,pythonPath:path.join(bin,'python'),ffmpegPath:path.join(bin,'ffmpeg'),
+    ffprobePath:path.join(bin,'ffprobe'),modelPath:path.join(dir,'mock.onnx'),packagesPath}
+  for (const file of [files.pythonPath,files.ffmpegPath,files.ffprobePath]) fs.writeFileSync(file,'not actually executed',{mode:0o700})
+  fs.writeFileSync(files.modelPath,Buffer.alloc(232589,7))
+  const videoPath = path.join(dir,'approved video.mp4')
+  fs.writeFileSync(videoPath,'mock approved video bytes')
+  const calls = []
+  const probes = {streams:[{width:540,height:960,start_pts:0,start_time:'0.000000',duration:'5.000000',
+    time_base:'1/90000',duration_ts:450000,sample_aspect_ratio:'1:1',display_aspect_ratio:'9:16',...config.stream}],
+    format:{start_time:'0.000000',duration:'5.000000',...config.format}}
+  const decodeLog = '[Parsed_showinfo_1 @ 0x1] config in time_base: 1/90000, frame_rate: 24/1\n'+
+    '[Parsed_showinfo_1 @ 0x1] n:   0 pts:   101250 pts_time:1.125 fmt:yuv420p cl:left sar:'+ (config.decodedSar || '1/1')+
+    ' s:'+(config.decodedSize || '540x960')+' i:P iskey:0\n'+(config.extraLog || '')
+  function spawn(binary,args,options) {
+    const name = path.basename(binary)
+    calls.push({name,args,options})
+    const child = new EventEmitter()
+    child.stdout = new EventEmitter()
+    child.stderr = new EventEmitter()
+    child.stdin = new EventEmitter()
+    child.stdin.write = ()=>true
+    child.stdin.end = ()=>{}
+    child.kill = ()=>{}
+    queueMicrotask(()=>{
+      if (name === 'ffprobe') child.stdout.emit('data',Buffer.from(JSON.stringify(probes)))
+      if (name === 'ffmpeg') {
+        child.stdout.emit('data',Buffer.alloc(320*320*3))
+        child.stderr.emit('data',Buffer.from(decodeLog))
+        if (config.changeDuringDecode) fs.appendFileSync(videoPath,'changed')
+      }
+      if (name === 'python') child.stdout.emit('data',Buffer.from('[[]]'))
+      child.emit('close',0)
+    })
+    return child
+  }
+  // Stub the digest of our inert model bytes only; real runtime checks remain
+  // in the separate optional YuNet integration, which uses the pinned model unmodified.
+  function createHash(algorithm) {
+    const real = crypto.createHash(algorithm)
+    let mockModel = false
+    const wrapped = {update:bytes=>{
+      mockModel ||= Buffer.isBuffer(bytes) && bytes.length===232589 && bytes[0]===7
+      real.update(bytes);return wrapped
+    },digest:format=>mockModel ? '8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4' : real.digest(format)}
+    return wrapped
+  }
+  const filename = require.resolve('../lib/local-face-boxes')
+  const requireLocal = createRequire(filename)
+  const module = {exports:{}}
+  const load = vm.compileFunction(fs.readFileSync(filename,'utf8'),['module','require'],{filename})
+  load(module,id=>id==='child_process' ? {spawn} : id==='crypto' ? {createHash} : requireLocal(id))
+  return {calls,videoPath,async run(expected={expectedWidth:540,expectedHeight:960,expectedDuration:5}) {
+    const api = module.exports
+    const approvedRuntime = await api.approveLocalFaceRuntime(files)
+    const approvedVideo = await api.approveLocalFaceVideo({videoPath,start:1.1,end:2.3,sequenceOffset:20,...expected})
+    return api.analyzeLocalFaceBoxes({approvedRuntime,approvedVideo})
+  }}
+}
+
+test('expected geometry verifies local FD metadata and each decoded frame without replacing real PTS',async t=>{
+  const run = controlledRuntime(t)
+  const data = await run.run()
+  assert.equal(data.frames[0].time,21.125)
+  assert.deepEqual(run.calls.map(c=>c.name),['ffprobe','ffmpeg','python'])
+  for (const {args,options} of run.calls.slice(0,2)) {
+    assert.ok(args.includes('fd:'))
+    assert.deepEqual(args.slice(args.indexOf('-protocol_whitelist')+1,args.indexOf('-protocol_whitelist')+2),['fd'])
+    assert.equal(args.includes(run.videoPath),false)
+    assert.ok(Number.isInteger(options.stdio[3]))
+  }
+  assert.ok(run.calls[1].args.includes('-noautorotate'))
+})
+
+test('expected video binding rejects wrong or ambiguous headers before decoding',async t=>{
+  const cases = [
+    [{stream:{width:960,height:540}},/dimensions|geometry/i],
+    [{stream:{duration:'5.500000',duration_ts:495000}},/duration/i],
+    [{stream:{duration_ts:449000}},/duration/i],
+    [{stream:{start_pts:1}},/start|zero/i],
+    [{format:{duration:'5.100000'}},/duration/i],
+    [{stream:{sample_aspect_ratio:'N/A'}},/square|aspect|geometry/i],
+    [{stream:{display_aspect_ratio:'16:9'}},/aspect|geometry/i],
+    [{stream:{side_data_list:[{side_data_type:'Display Matrix',rotation:0,
+      displaymatrix:'\n00000000:        32768 0 0\n00000001:        0 65536 0\n00000002:        0 0 1073741824\n'}]}},/transform|matrix/i],
+    [{stream:{side_data_list:[{side_data_type:'Frame Cropping'}]}},/transform|crop/i]
+  ]
+  for (const [config,error] of cases) {
+    const run = controlledRuntime(t,config)
+    await assert.rejects(run.run(),error)
+    assert.deepEqual(run.calls.map(c=>c.name),['ffprobe'])
+  }
+})
+
+test('a decoded geometry change or stale file blocks before running the detector',async t=>{
+  for (const [config,error] of [[{decodedSize:'960x540'},/decoded.*geometry/i],[{decodedSar:'4/3'},/decoded.*geometry/i],
+    [{extraLog:'[Parsed_showinfo_1 @ 0x1]   side data - displaymatrix: rotation of 0 degrees\n'},/decoded.*transform/i],
+    [{changeDuringDecode:true},/changed/i]]) {
+    const run = controlledRuntime(t,config)
+    await assert.rejects(run.run(),error)
+    assert.deepEqual(run.calls.map(c=>c.name),['ffprobe','ffmpeg'])
+  }
+})
+
 test('runtime approval rejects unpinned weights, symlink packages and pre-cancelled selection without execution', async t=>{
   const dir = fixture(t)
   const p = name=>path.join(dir,name)
@@ -120,6 +247,20 @@ test('opt-in Linux smoke: actual YuNet detects boxes in the pinned synthetic fix
   const exact = await analyzeLocalFaceBoxes({approvedRuntime,approvedVideo:shifted})
   assert.deepEqual(exact.frames.map(f=>f.time),[21.125,21.625,22.125])
   assert.equal(exact.faces.find(b=>b.start===21.625).end,22)
+
+  // The original fixture leaves SAR unspecified. Remux it to declare square pixels
+  // explicitly, keeping the same decoded image and PTS for the guarded Studio path.
+  const square = path.join(dir,'square-pixel fixture.mp4')
+  execFileSync(f('ffmpeg'),['-v','error','-i',fixtureSource,'-map','0:v:0','-an','-c:v','copy',
+    '-bsf:v','h264_metadata=sample_aspect_ratio=1/1','-aspect','9:16',square])
+  const expected = {expectedWidth:540,expectedHeight:960,expectedDuration:5}
+  const bound = await approveLocalFaceVideo({videoPath:square,start:1.1,end:2.3,sequenceOffset:20,shotCuts:[22],...expected})
+  assert.deepEqual((await analyzeLocalFaceBoxes({approvedRuntime,approvedVideo:bound})).frames,exact.frames)
+  const flipped = path.join(dir,'zero-degree vertical flip.mp4')
+  execFileSync(f('ffmpeg'),['-v','error','-display_rotation','0','-display_vflip','-i',square,'-map','0:v:0',
+    '-an','-c:v','copy',flipped])
+  const flippedGrant = await approveLocalFaceVideo({videoPath:flipped,start:0,end:5,...expected})
+  await assert.rejects(analyzeLocalFaceBoxes({approvedRuntime,approvedVideo:flippedGrant}),/nonidentity.*matrix/i)
 
   fs.appendFileSync(file,'changed after approval')
   await assert.rejects(analyzeLocalFaceBoxes({approvedRuntime,approvedVideo}),/changed/)

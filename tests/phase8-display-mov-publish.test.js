@@ -27,7 +27,7 @@ function fixture(t) {
   const target = fs.mkdtempSync(path.join(os.tmpdir(),'takecut-roman-publish-'))
   t.after(()=>fs.rmSync(target,{recursive:true,force:true}))
   const canonical = seedDisplaySources([
-    {text:'నమస్కారం',start:0,end:1,groupId:'g1',pageStart:true,breakAfter:'line',emphasis:true,typography:{scale:112}},
+    {text:'నమస్కారం',start:0,end:1,groupId:'g1',pageStart:true,breakAfter:'line',emphasis:true},
     {text:'నன்றி',start:1,end:2,groupId:'g2',pageStart:true}
   ])
   const session = withSpelling({target,id:'17',width:32,height:48,duration:2,fps:25,words:canonical},'Hello there!')
