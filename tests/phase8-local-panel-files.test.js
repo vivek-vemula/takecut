@@ -7,12 +7,15 @@ const path = require('node:path')
 const {createLocalPanelFiles} = require('../lib/local-panel-files')
 const {serializeBrandKit,parseBrandKit,MAX_BRAND_KIT_BYTES} = require('../lib/brand-kit')
 const {renderCaptionSfxWav} = require('../lib/caption-sfx')
+const {toSRT} = require('../lib/text')
 
 const kitText = serializeBrandKit({name:'తెలుగు',captionStyles:[{name:'Captions',font:'Noto Sans Telugu'}]})
 const current = ()=>true
 const request = {text:kitText,suggestedName:'తెలుగు.takecut-brand-kit.json',isCurrent:current}
 const sfx = {events:[{wordId:'cue',type:'click',start:.2,approved:true}],settings:{duration:1},
   suggestedName:'TakeCut Caption SFX.wav',isCurrent:current}
+const english = {srt:toSRT([{start:.2,end:1,text:'TRYB costs ₹5,000.'}]),cueCount:1,
+  suggestedName:'తెలుగు English.srt',isCurrent:current}
 
 function fixture(t,options={}) {
   const dir = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'takecut-native-files-'))
@@ -230,4 +233,78 @@ test('speaker import refuses symlinks, project envelopes by extension, and a sta
   active = false
   resolvePicker({err:0,data:[original]})
   assert.equal(await result,null)
+})
+
+test('English proposal import selects one bounded UTF-8 JSON file without a brand or speaker parser',async t=>{
+  const f = fixture(t)
+  const file = path.join(f.dir,'తెలుగు English proposals.json')
+  const bundle = JSON.stringify({version:1,candidates:[{origin:'human',timeBase:'clip',start:.2,end:1,text:'TRYB costs ₹5,000.'}]})
+  fs.writeFileSync(file,bundle)
+  f.pick([file])
+  assert.equal(await f.adapter.chooseTranslationText({isCurrent:current}),bundle)
+  assert.match(f.calls[0].args[2],/English/i)
+  assert.deepEqual(f.calls[0].args[4],['json'])
+  await assert.rejects(f.adapter.chooseTranslationText({maxBytes:10,isCurrent:current}),/too large/i)
+  fs.writeFileSync(file,' '.repeat(1024*1024+1))
+  await assert.rejects(f.adapter.chooseTranslationText({maxBytes:2*1024*1024,isCurrent:current}),/too large/i)
+  fs.writeFileSync(file,'{')
+  await assert.rejects(f.adapter.chooseTranslationText({isCurrent:current}),/valid JSON/i)
+  f.pick([path.join(f.dir,'Wrong.srt')])
+  await assert.rejects(f.adapter.chooseTranslationText({isCurrent:current}),/JSON/i)
+  f.pick([])
+  assert.equal(await f.adapter.chooseTranslationText({isCurrent:current}),null)
+})
+
+test('separate approved SRT export preserves existing native subtitles and project audio',async t=>{
+  const f = fixture(t)
+  const original = path.join(f.dir,'Native captions.srt')
+  const absent = path.join(f.dir,'Linked native captions.srt')
+  const dialogue = path.join(f.dir,'Dialogue.wav')
+  const output = path.join(f.dir,english.suggestedName)
+  fs.writeFileSync(original,'original native cue')
+  fs.writeFileSync(dialogue,'original WAV')
+  f.protect([absent,dialogue])
+  f.pick(original)
+  await assert.rejects(f.adapter.saveTranslatedSrt(english),{code:'EEXIST'})
+  f.pick(absent)
+  await assert.rejects(f.adapter.saveTranslatedSrt(english),/linked|project media/i)
+  assert.equal(fs.existsSync(absent),false)
+  f.pick(dialogue)
+  await assert.rejects(f.adapter.saveTranslatedSrt(english),/SRT/i)
+  f.pick(output)
+  assert.equal(await f.adapter.saveTranslatedSrt(english),output)
+  assert.equal(fs.readFileSync(output,'utf8'),english.srt)
+  assert.equal(fs.readFileSync(original,'utf8'),'original native cue')
+  assert.equal(fs.readFileSync(dialogue,'utf8'),'original WAV')
+  assert.deepEqual(f.calls.at(-1).args.slice(2),[['srt'],english.suggestedName])
+})
+
+test('English export rejects unbounded or invalid timed data before opening a picker',async t=>{
+  const f = fixture(t)
+  for (const data of [
+    {srt:''},{srt:'not an SRT'},{srt:' '.repeat(4*1024*1024+1)},
+    {srt:toSRT([{start:1,end:0,text:'Wrong duration'}])},
+    {srt:toSRT([{start:0,end:1,text:'First'},{start:.8,end:1.4,text:'Second'}]),cueCount:2},
+    {srt:toSRT([{start:0,end:1,text:'<i>html</i>'}])},{cueCount:2}
+  ]) await assert.rejects(f.adapter.saveTranslatedSrt({...english,...data}),/English SRT|cue/i)
+  assert.equal(f.calls.length,0)
+})
+
+test('cancel and stale context cannot publish a standalone SRT or open a stale English JSON selection',async t=>{
+  const f = fixture(t)
+  f.pick(null)
+  assert.equal(await f.adapter.saveTranslatedSrt(english),null)
+  const output = path.join(f.dir,'Stale English.srt')
+  f.pick(output)
+  const currentWhileEmpty = ()=>{
+    try { return fs.statSync(output).size===0 } catch { return true }
+  }
+  assert.equal(await f.adapter.saveTranslatedSrt({...english,isCurrent:currentWhileEmpty}),null)
+  assert.equal(fs.existsSync(output),false)
+  const later = fixture(t,{dialogs:{showOpenDialog:()=>new Promise(resolve=>{later.resolve=resolve})}})
+  let active = true
+  const pending = later.adapter.chooseTranslationText({isCurrent:()=>active})
+  active = false
+  later.resolve({err:0,data:[path.join(later.dir,'Should not read.json')]})
+  assert.equal(await pending,null)
 })

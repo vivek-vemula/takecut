@@ -47,3 +47,9 @@ Second isolated checkpoint: 185/185 automated tests passed; macOS ZIP built and 
 - Explicit, bounded local JSON import is bound to a verified active sequence/range, staged and separately activated. Editor can review anonymous labels and overlaps without retiming captions, and undo restores the prior review. Save/reopen retains only sanitized neutral review state, not the selected file or a runtime grant.
 - Real disposable JSON reads used the production picker adapter with a simulated native dialog. Host project/range checks were simulated; the picker and panel remain unverified live. The emphasis style review component is tested and not yet mounted in this checkpoint.
 - Isolated suite: 280 pass, zero failures, one optional fixture skipped. Mac ZIP verified on Linux.
+
+## Explicit per-word style and separate English subtitle review
+
+- Per-word style review is mounted with active preset and output compatibility, provenance, and protected-word checks. Styles and separately approved cue metadata share one undo/redo step. Review never starts rendering or creates a cue without approval.
+- The English cue planner, isolated review panel, and checked local picker/export adapter are available for integration. They keep native captions untouched, require exact source/range and explicit per-cue approval, and export only a separate English SRT. No new automatic translation provider is enabled.
+- Isolated suite: 301 pass, zero failures, one optional fixture skipped. macOS ZIP integrity verified on Linux. No native Premiere/After Effects verification in this checkpoint.
