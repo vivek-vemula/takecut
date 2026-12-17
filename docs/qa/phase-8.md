@@ -41,3 +41,9 @@ Second isolated checkpoint: 185/185 automated tests passed; macOS ZIP built and 
 - The standalone MOV editor shows original words beside approved display text, previews the projection and stages approvals/reverts until Apply. Reverting the last approval stays in the same Roman MOV mode and keeps the original file and timings. Host interaction was simulated, not checked in Premiere.
 - Face analysis is opt-in for a specifically approved local clip/range and trusted runtime; there is no identity recognition, no automatic media lookup, and no returned imagery. Local fixture proof ran on Linux; do not promise detection or placement on missed tiny or rotated faces.
 - Isolated suite: 267 pass, zero fail, one optional real fixture test skipped by the normal suite. The optional fixture was run separately in a verified local environment. Package ZIP integrity passed on Linux.
+
+## Mounted local speaker review
+
+- Explicit, bounded local JSON import is bound to a verified active sequence/range, staged and separately activated. Editor can review anonymous labels and overlaps without retiming captions, and undo restores the prior review. Save/reopen retains only sanitized neutral review state, not the selected file or a runtime grant.
+- Real disposable JSON reads used the production picker adapter with a simulated native dialog. Host project/range checks were simulated; the picker and panel remain unverified live. The emphasis style review component is tested and not yet mounted in this checkpoint.
+- Isolated suite: 280 pass, zero failures, one optional fixture skipped. Mac ZIP verified on Linux.

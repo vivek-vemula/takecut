@@ -192,3 +192,42 @@ test('unsafe proposals do not prompt, and no API runs without an explicit contex
   await assert.rejects(f.adapter.saveApprovedWav({...sfx,events:[{...sfx.events[0],approved:false}]}),/no approved/i)
   assert.equal(f.calls.length,0)
 })
+
+test('speaker import uses the separate bounded JSON picker without requiring a brand kit envelope',async t=>{
+  const f = fixture(t)
+  const selected = path.join(f.dir,'తెలుగు Speakers.json')
+  const text = JSON.stringify({version:1,turns:[],padding:' '.repeat(MAX_BRAND_KIT_BYTES)})
+  fs.writeFileSync(selected,text)
+  f.pick([selected])
+  assert.equal(await f.adapter.chooseSpeakerText({isCurrent:current}),text)
+  assert.match(f.calls[0].args[2],/speaker/i)
+  await assert.rejects(f.adapter.chooseSpeakerText({maxBytes:128,isCurrent:current}),/too large/i)
+
+  const oneMiB = 1024*1024
+  fs.writeFileSync(selected,' '.repeat(oneMiB+1))
+  await assert.rejects(f.adapter.chooseSpeakerText({maxBytes:oneMiB+500,isCurrent:current}),/too large/i)
+  fs.writeFileSync(selected,Buffer.from([0xc0,0xa0]))
+  await assert.rejects(f.adapter.chooseSpeakerText({isCurrent:current}),/UTF-8/i)
+  f.pick(null)
+  assert.equal(await f.adapter.chooseSpeakerText({isCurrent:current}),null)
+  await assert.rejects(f.adapter.chooseSpeakerText(),/context check/i)
+})
+
+test('speaker import refuses symlinks, project envelopes by extension, and a stale picker selection',async t=>{
+  const f = fixture(t)
+  const original = path.join(f.dir,'Turns.json')
+  const linked = path.join(f.dir,'Link.json')
+  fs.writeFileSync(original,'{"version":1,"turns":[]}')
+  fs.symlinkSync(original,linked)
+  f.pick([linked])
+  await assert.rejects(f.adapter.chooseSpeakerText({isCurrent:current}),/symbolic link/i)
+  f.pick([path.join(f.dir,'Project.takecut.json')])
+  await assert.rejects(f.adapter.chooseSpeakerText({isCurrent:current}),/speaker.*JSON/i)
+  let resolvePicker
+  const delayed = fixture(t,{dialogs:{showOpenDialog:()=>new Promise(resolve=>{resolvePicker=resolve})}})
+  let active = true
+  const result = delayed.adapter.chooseSpeakerText({isCurrent:()=>active})
+  active = false
+  resolvePicker({err:0,data:[original]})
+  assert.equal(await result,null)
+})

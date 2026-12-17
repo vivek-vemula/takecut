@@ -343,6 +343,20 @@
         <div id="styleControls"></div>
       </div>
 
+      <details id="speakerReviewPanel" hidden>
+        <summary>Review speaker turns</summary>
+        <p>Open candidate times from a trusted local producer. TakeCut does not run a speaker detector, read or upload audio for this import, or verify identities. A matching duration does not prove this is the same audio.</p>
+        <p>Speaker labels and styles are review notes only. They do not alter the transcript, captions or timeline. Neutral review data is kept only when you explicitly Save the TakeCut project.</p>
+        <p id="speakerSourceRange" role="status"></p>
+        <label>I confirm that this JSON was made from the exact sequence audio and range shown above.<input id="speakerSourceConfirmed" type="checkbox"></label>
+        <button id="speakerChooseCandidates" type="button">Choose local speaker candidate JSON…</button>
+        <button id="speakerActivateCandidates" type="button" hidden>Open pending speaker review</button>
+        <button id="speakerDiscardCandidates" type="button" hidden>Discard staged candidates</button>
+        <button id="speakerUndoReview" type="button" hidden>Undo speaker review change</button>
+        <p id="speakerStageStatus" role="status" aria-live="polite"></p>
+        <div id="speakerTurnReview"></div>
+      </details>
+
       <details id="brandKitPanel">
         <summary>Client brand kit</summary>
         <div id="brandKitReview"></div>

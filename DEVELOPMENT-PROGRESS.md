@@ -45,7 +45,7 @@ On a CC-BY-4.0 [Google FLEURS](https://huggingface.co/datasets/google/fleurs) Te
 
 ## Next executable task
 
-Carry forward the remaining live Phase 7.2 checkpoints in the QA matrix. Do not replace the installed panel or change security settings without separate authorization. Continue Phase 8A with standalone Editor verification and an authored, separate V2 MOGRT tied to exact source slots. The existing MOGRT remains gated until a rebuilt asset is checked on an authorized AE/Premiere scratch host. Within Phase 8, integrate the validated neutral speaker review and optional face/safe-zone path. Brand and separate cue WAV are wired. Checked per-word renderer styling and translation review still need clear in-panel integration. Preserve existing defaults.
+Carry forward the remaining live Phase 7.2 checkpoints in the QA matrix. Do not replace the installed panel or change security settings without separate authorization. Continue Phase 8A with standalone Editor verification and an authored, separate V2 MOGRT tied to exact source slots. The existing MOGRT remains gated until a rebuilt asset is checked on an authorized AE/Premiere scratch host. Neutral speaker review is mounted, with explicit host/range binding and a separate local JSON picker; it leaves caption timing and host tracks unchanged. Continue the optional face/safe-zone path. Brand and separate cue WAV are wired. Checked per-word renderer styling and translation review still need clear in-panel integration. Preserve existing defaults.
 
 ## Phase queue
 
