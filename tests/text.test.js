@@ -60,7 +60,8 @@ test('rounding a suggested cut to frames leaves no caption flash', () => {
 test('FFprobe reads the exported SRT with the output video timestamps', () => {
   const cues = [{ start: 0, end: 2, text: 'One' }, { start: 5, end: 8, text: 'Two' }]
   const srt = toSRT(remap(cues, [{ start: 25, end: 50 }, { start: 100, end: 175 }], 25))
-  const probe = require('node:child_process').execFileSync('/opt/homebrew/bin/ffprobe', [
+  const ffprobe = process.env.TAKECUT_TEST_FFPROBE || 'ffprobe'
+  const probe = require('node:child_process').execFileSync(ffprobe, [
     '-v', 'error', '-f', 'srt', '-show_entries', 'packet=pts_time,duration_time', '-of', 'json', 'pipe:0'
   ], { input: srt, encoding: 'utf8' })
   assert.deepEqual(JSON.parse(probe).packets.map(p => [Number(p.pts_time), Number(p.duration_time)]), [[0, 1], [2, 2]])

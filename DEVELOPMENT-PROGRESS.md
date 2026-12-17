@@ -1,0 +1,29 @@
+# TakeCut development progress
+
+## Current work: Phase 7.2 stabilization (in progress)
+
+- Baseline: main at `372b8c72787ca135a4c4131c4bea3cda5568ac2a`, CEP 6.2.1, clean fresh checkout from the owner's GitHub on December 17, 2026. Existing working installation not touched. No commit, push, install, or security changes authorized.
+- Host of this work block: Linux x86-64, Node 24.24.0, Python 3.12.16, FFmpeg/FFprobe 7.1.6. The bundled Whisper executable is Mach-O arm64; Linux cannot validate it or the Premiere panel live.
+- Baseline suite: 29 of 30 passed. The SRT probe test failed because it hardcoded a Mac-specific binary path. The test now uses FFprobe on PATH or `TAKECUT_TEST_FFPROBE`; shipped runtime paths are unchanged.
+- Implemented destination validation on choose and publish. Cancellation keeps the previous folder; an invalid custom folder fails instead of being silently recreated. The built-in project destination may still be created. Unicode SRT export verified with real file readback.
+- Silence preflight now inspects the WAV sample chunk. Nonzero metadata alone cannot trigger Whisper; a nonzero sample at the start is no longer skipped. Bundled model, decoder options, text, and timing behavior otherwise unchanged.
+- Added local Phase 7.2 speech comparison script and tests for native-script distance and repetitions, including genuine repetitions in the reference. This is measurement tooling, **not** a Telugu decoder accuracy fix.
+- Corrected group ID collisions and legacy page splits, and preserved same-count edits and manual caption boundaries with a downstream timing check.
+- Fixed lost per-word typography on project/autosave reopen and protected user export selection across session switches. Timeline-only MOGRT placement no longer demands a filesystem destination.
+- Fixed signed, decimal and ranged numeric text in punctuation-off rendering, including Unicode decimal digits. Verified formatter inputs used by 29 simulated canvas paths and 24 MOGRT payloads, not live graphics.
+- Nested MOGRT placement now requires verified host audio locks before overwrite, does not remove host audio, and attempts restoration on all exits. Simulated Premiere rejection cases, including lock refusal and host focus changes, are tested. Host refusal to restore a lock is explicitly reported; a staged subsequence or new empty video track can remain on failure and is not silently deleted.
+- The actual Whisper LFS model was materialized and matches the installer hash; both MOGRT archives and the Mac package passed ZIP integrity checks in Linux. The materialized model is not a source modification; explicitly exclude it from any source-only patch.
+- Same-count spelling changes from Premiere Properties preserve per-word styling and manual emphasis without modifying adjacent groups (generated MOGRT metadata plus simulated readback).
+- Latest integrated snapshot: 70/70 local tests pass. See [Phase 7.2 QA](docs/qa/phase-7.2.md) and [control evidence CSV](docs/qa/phase-7.2.csv).
+
+## Speech checkpoint
+
+On a CC-BY-4.0 [Google FLEURS](https://huggingface.co/datasets/google/fleurs) Telugu dev utterance (3.84 seconds, 7 reference words), upstream Whisper.cpp 1.8.2 on Linux with TakeCut's verified small q5_1 weights and equivalent flags yielded five Devanagari words: 100% WER and 90.7% CER with forced Telugu and VAD off. This reproduces a wrong-script failure in a Linux reference build, not in the bundled macOS binary. The bundled model and settings remain unchanged. Generated PCM silence was correctly skipped. Do not label native Telugu fixed.
+
+## Next executable task
+
+Run the speech comparison with rights-cleared natural Telugu, Telugu–English, Hindi, Tamil, English, silence and noise fixtures with hand-checked references. Start with the shipping model and VAD on/off, forced language and autodetect; preserve real repetitions. Measure timing and memory against the reference on Apple silicon and compare a pinned, licensed optional model without changing the bundled default. In parallel with host-only gates (not with a later feature phase), verify the actual CEP native folder picker on a scratch sequence and reopen the exports. A failed host operation must not touch the user's existing projects. Do not replace the installed panel or change security settings without separate authorization.
+
+## Phase queue
+
+7.2 stabilization and regression gate → 8 multilingual captions, emphasis, speakers and brand kits → 9 reference video to preset → 10 safe text edits → 11 motion, beats and multicam → 12 contextual graphics → 13 B-roll → 14 repurposing → 15 audio, delivery and integrated Auto Edit. Phases 8–15 are not started. Keep results and known limits in the repo; do not mark historical or simulated host checks as fresh live passes.
